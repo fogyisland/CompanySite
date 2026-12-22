@@ -22,7 +22,7 @@
 ## 环境要求
 
 - **操作系统**: Ubuntu 20.04+ / Debian 11+ / CentOS 8+
-- **Node.js**: 18.x 或 20.x（推荐 20 LTS）
+- **Node.js**: 20.x 或更高版本（推荐 20 LTS 或 22 LTS；nodemailer 10 要求 Node >= 20）
 - **Nginx**: 1.18+
 - **MySQL**: 5.7+ / 8.0（远程或本机）
 - **SSL 证书**: Let's Encrypt（强烈推荐）

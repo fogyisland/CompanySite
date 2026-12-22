@@ -4,6 +4,7 @@
 
 - [安装注册 API](api-install.md) - 软件客户端注册与验证
 - [MCP 端点](mcp-endpoint.md) - AI 工具通过 MCP 创建/修改「动态」与「产品 / 产品文档」
+- [云端部署与初始化](cloud-deploy.md) - `npm run init:cloud`、`AUTO_INIT=1`、Docker / 容器部署
 
 ---
 

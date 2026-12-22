@@ -5,7 +5,7 @@
 ## 技术栈
 
 - **后端**: Node.js + Express
-- **数据库**: MySQL / SQLite
+- **数据库**: MySQL
 - **前端**: HTML5 + CSS3 + JavaScript
 
 ## 功能概览
@@ -306,6 +306,24 @@ node server.js
 > `.env` 由向导生成（数据库参数来自表单，密钥由机器随机生成）。
 > 已有 `.env` 的部署可以直接改里面的 `DB_*`；
 > 但**别忘了 `INITIALIZED=True`** —— 缺这一行，站点会被判定成「未初始化」。
+
+### 云端 / 无界面初始化
+
+除了浏览器 `/init` 向导，还支持两种无界面方式（步骤与校验完全一致，幂等可重跑）：
+
+```bash
+# 1) 命令行一次性初始化（CI/CD、K8s Job、SSH）
+DB_HOST=127.0.0.1 DB_USER=booming DB_PASSWORD='***' DB_NAME=booming \
+ADMIN_USERNAME=admin ADMIN_PASSWORD='Admin12345' \
+npm run init:cloud
+
+# 2) 容器 / 云主机：环境变量注入 + 启动时自动初始化
+#    设置 AUTO_INIT=1、HOST=0.0.0.0、TRUST_PROXY=false、INITIALIZED=True、
+#    ENV_PERSIST=0 以及 DB_* / ADMIN_* 后直接 node server.js
+```
+
+详见 [docs/cloud-deploy.md](docs/cloud-deploy.md)（含 Dockerfile / docker-compose 用法）。
+健康检查：`GET /api/health`（返回初始化状态与数据库可达性）。
 
 ## Secrets Management
 

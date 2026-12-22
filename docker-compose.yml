@@ -1,0 +1,64 @@
+# 本地 / 单机云端一键部署示例：MySQL + 应用（启动时自动初始化）
+# 使用前请复制为 .env 并修改其中的密码与密钥，或通过 CI/密钥管理注入环境变量。
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      # 不再提供弱口令默认值：未显式设置时 compose 直接报错，避免「默认密码上公网」。
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请先在环境变量或 .env 中设置 MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${DB_NAME:-booming}
+      MYSQL_USER: ${DB_USER:-booming}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?请先在环境变量或 .env 中设置 DB_PASSWORD}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      # $$ 转义：使用容器内的 MYSQL_ROOT_PASSWORD，而不是在宿主机上展开。
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 15000
+      HOST: 0.0.0.0
+      TRUST_PROXY: "false"
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_USER: ${DB_USER:-booming}
+      DB_PASSWORD: ${DB_PASSWORD:?请先在环境变量或 .env 中设置 DB_PASSWORD}
+      DB_NAME: ${DB_NAME:-booming}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      CRON_TOKEN: ${CRON_TOKEN:-}
+      PAYPAL_WEBHOOK_ID: ${PAYPAL_WEBHOOK_ID:-}
+      # 启动时按环境变量自动完成初始化（幂等；初始化完成后自动跳过）
+      AUTO_INIT: "1"
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      # 不提供默认密码：弱口令管理员是直接的接管风险。
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?请先在环境变量或 .env 中设置 ADMIN_PASSWORD}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      SITE_NAME: ${SITE_NAME:-博铭科技}
+      # 容器内文件系统如需只读，可设 ENV_PERSIST=0（此时请同时在环境变量里设 INITIALIZED=True）
+      ENV_PERSIST: ${ENV_PERSIST:-0}
+      INITIALIZED: ${INITIALIZED:-True}
+    ports:
+      - "${APP_PORT:-15000}:15000"
+    volumes:
+      - uploads:/app/public/uploads
+      - data:/app/data
+      - logs:/app/logs
+      - backups:/app/backups
+
+volumes:
+  mysql-data:
+  uploads:
+  data:
+  logs:
+  backups:
