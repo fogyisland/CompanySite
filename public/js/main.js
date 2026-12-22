@@ -23,9 +23,14 @@ async function loadSettings() {
 
     // Update header
     if (settings.companyName) {
-      document.getElementById('header-logo-text').textContent = settings.companyName;
-      document.getElementById('footer-brand-name').textContent = settings.companyName;
-      document.getElementById('footer-copyright').textContent = settings.companyName;
+      const logoText = document.getElementById('header-logo-text');
+      if (logoText) logoText.textContent = settings.companyName;
+      const footerBrand = document.getElementById('footer-brand-name');
+      if (footerBrand) footerBrand.textContent = settings.companyName;
+      const footerCopyright = document.getElementById('footer-copyright');
+      if (footerCopyright) footerCopyright.textContent = settings.companyName;
+      const footerBottom = document.getElementById('footer-company-bottom');
+      if (footerBottom) footerBottom.textContent = settings.companyName;
       document.title = settings.companyName + ' - 专业软件商城';
       // Update features section title
       const featuresTitle = document.getElementById('features-title');
@@ -35,7 +40,8 @@ async function loadSettings() {
     }
 
     if (settings.description) {
-      document.getElementById('footer-brand-desc').textContent = settings.description;
+      const footerDesc = document.getElementById('footer-brand-desc');
+      if (footerDesc) footerDesc.textContent = settings.description;
     }
 
     // Logo 地址先过白名单再转义 —— 管理员可控的字段不能直接拼进 HTML。
@@ -51,7 +57,8 @@ async function loadSettings() {
     if (settings.banners && settings.banners.length > 0) {
       renderBanners(settings.banners);
     } else {
-      document.getElementById('banners').style.display = 'none';
+      const banners = document.getElementById('banners');
+      if (banners) banners.style.display = 'none';
     }
   } catch (error) {
     console.error('Error loading settings:', error);

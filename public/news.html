@@ -7,17 +7,14 @@
   <link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/themes/theme-variables.css">
+  <link rel="stylesheet" href="/css/components/header.css?v=20261221">
+  <link rel="stylesheet" href="/css/components/footer.css?v=20261221">
+  <link rel="stylesheet" href="/css/pages/site-common.css?v=20261221">
   <link rel="stylesheet" href="/css/pages/news.css?v=20260623-1830">
   <link rel="stylesheet" href="/css/pages/share-buttons.css">
-  <!-- 页脚组件：本页的 <footer class="site-footer"> 用到的类只定义在这里，
-       不加载的话页脚会缺渐变底色、分隔线和限宽容器。 -->
-  <link rel="stylesheet" href="/css/components/footer.css">
   <!-- DOMPurify 同步加载（在 <head> 中）：admin 提供的 content_html 必须经 sanitize 后渲染，
        不能依赖 defer 否则可能 window.DOMPurify 未就绪导致 XSS 回退到 raw HTML。文件 21KB，同步可接受。 -->
   <script src="/vendor/dompurify/3.0.6/purify.min.js"></script>
-  <style>
-    body { font-family: 'Noto Sans SC', -apple-system, sans-serif; background: var(--bg, #fafafa); color: var(--text, #1a1a1a); }
-  </style>
   <!-- 安全渲染工具：转义 / 地址白名单的唯一事实来源（public/js/safe-html.js） -->
   <script src="/js/safe-html.js?v=1"></script>
 </head>
@@ -25,44 +22,138 @@
   <header>
     <div class="nav-container">
       <a href="/" class="logo" id="header-logo">
-        <div class="logo-icon" id="header-logo-icon">SV</div>
+        <div class="logo-icon" id="header-logo-icon">BM</div>
         <span class="logo-text" id="header-logo-text">博铭科技</span>
       </a>
-      <nav>
+      <nav aria-label="主导航">
         <ul>
           <li><a href="/product/">产品中心</a></li>
-          <li><a href="/#features">特点</a></li>
-          <li><a href="/support">支持</a></li>
-          <li><a href="/contact">联系</a></li>
-          <li><a href="/news.html" style="color: var(--primary, #0969da); font-weight: 500;">动态</a></li>
-          <li><a href="https://blog.booming.one" target="_blank">博客</a></li>
-          <li><a href="/about">关于</a></li>
+          <li><a href="/#business">业务方向</a></li>
+          <li><a href="/#features">核心优势</a></li>
+          <li><a href="/support">技术支持</a></li>
+          <li><a href="/news.html" class="active">企业动态</a></li>
+          <li><a href="/about">关于我们</a></li>
+          <li><a href="/contact">联系咨询</a></li>
         </ul>
       </nav>
       <div class="header-actions" id="header-actions">
-        <button class="header-cart" onclick="renderCartModal()">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <button class="header-cart" type="button" onclick="renderCartModal()" aria-label="打开购物车">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <circle cx="9" cy="21" r="1"></circle>
             <circle cx="20" cy="21" r="1"></circle>
             <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h19.72a2 2 0 0 0 2-1.61L23 6H6"></path>
           </svg>
+          <span class="cart-text">购物车</span>
           <span id="cart-badge" class="cart-badge" style="display:none;">0</span>
         </button>
         <a href="/login" class="header-login" id="header-login">登录</a>
         <a href="#" class="header-logout" id="header-logout" style="display:none;" onclick="headerLogout()">退出</a>
+        <button class="mobile-menu-btn" type="button" aria-label="切换导航菜单" aria-expanded="false" onclick="toggleMobileNav(this)">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="18" x2="21" y2="18"></line>
+          </svg>
+        </button>
       </div>
     </div>
+    <div class="mobile-nav-drawer" id="mobile-nav-drawer">
+      <ul>
+        <li><a href="/product/">产品中心</a></li>
+        <li><a href="/#business">业务方向</a></li>
+        <li><a href="/#features">核心优势</a></li>
+        <li><a href="/support">技术支持</a></li>
+        <li><a href="/news.html" class="active">企业动态</a></li>
+        <li><a href="/about">关于我们</a></li>
+        <li><a href="/contact">联系咨询</a></li>
+      </ul>
+    </div>
   </header>
+
+  <section class="page-hero">
+    <div class="page-hero-inner">
+      <div class="page-hero-badge">产品发布 · 安全通告 · 行业洞察</div>
+      <h1>博铭企业动态</h1>
+      <p>第一时间了解博铭科技产品更新、安全合规通告与企业 IT 架构实践分享。</p>
+    </div>
+  </section>
 
   <main id="main-content">
     <div class="news-loading">加载中...</div>
   </main>
 
-  <footer class="site-footer">
-    <div class="footer-container">
-      <p>&copy; 2026 博铭科技. All rights reserved.</p>
+  <footer class="footer">
+    <div class="footer-inner">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <h3 id="footer-brand-name">博铭科技</h3>
+          <p>专注企业级软件研发、微软技术栈定制、IT 安全咨询与高可用系统集成。</p>
+        </div>
+        <div class="footer-col">
+          <h4>产品与方案</h4>
+          <ul>
+            <li><a href="/product/">产品中心</a></li>
+            <li><a href="/#business">业务方向</a></li>
+            <li><a href="/docs">文档中心</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>公司与动态</h4>
+          <ul>
+            <li><a href="/about">关于我们</a></li>
+            <li><a href="/news.html">企业动态</a></li>
+            <li><a href="https://blog.booming.one" target="_blank" rel="noopener noreferrer">技术博客</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>客户支持</h4>
+          <ul>
+            <li><a href="/support">技术支持</a></li>
+            <li><a href="/faq">常见问题</a></li>
+            <li><a href="/contact">联系我们</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>法律与合规</h4>
+          <ul>
+            <li><a href="/privacy">隐私政策</a></li>
+            <li><a href="/terms">服务条款</a></li>
+            <li><a href="/license">软件许可</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>&copy; <span id="footer-year">2026</span> <span id="footer-company-bottom">博铭科技</span>. 保留所有权利。</span>
+        <div class="footer-contact">
+          <a href="mailto:raymond.xu@booming.one">raymond.xu@booming.one</a>
+        </div>
+      </div>
     </div>
   </footer>
+
+  <!-- Cart Modal -->
+  <div class="modal" id="cart-modal">
+    <div class="cart-modal-content">
+      <div class="cart-modal-header">
+        <h3>购物车</h3>
+        <button class="cart-modal-close" type="button" onclick="closeCartModal()">&times;</button>
+      </div>
+      <div id="cart-content" class="cart-modal-body"></div>
+    </div>
+  </div>
+
+  <script src="/js/cart.js?v=20260624-1410"></script>
+  <script>
+    function toggleMobileNav(btn) {
+      const drawer = document.getElementById('mobile-nav-drawer');
+      if (!drawer) return;
+      const isOpen = drawer.classList.toggle('open');
+      btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    }
+    document.addEventListener('DOMContentLoaded', () => {
+      if (typeof updateCartBadge === 'function') updateCartBadge();
+    });
+  </script>
 
   <script>
     let currentCategory = '';

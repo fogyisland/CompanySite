@@ -1,32 +1,16 @@
-/* === 产品列表页样式 === */
+/* ========================================
+   PRODUCT CENTER STYLES — COMMERCIAL EDITION
+   ======================================== */
 
 .product-list-container {
-  max-width: 1200px;
-  margin: 40px auto;
-  padding: 0 20px;
-}
-
-.product-list-header {
-  text-align: center;
-  margin-bottom: 32px;
-}
-
-.product-list-header h1 {
-  font-size: 36px;
-  font-weight: 700;
-  color: var(--text, #1a1a1a);
-  margin-bottom: 12px;
-  letter-spacing: -0.02em;
-}
-
-.product-list-header p {
-  color: var(--text-light, #666);
-  font-size: 17px;
+  max-width: 1280px;
+  margin: 44px auto 72px;
+  padding: 0 32px;
 }
 
 .product-list-grid {
   display: grid;
-  grid-template-columns: 1fr 320px;
+  grid-template-columns: 1fr 330px;
   gap: 32px;
   align-items: start;
 }
@@ -38,56 +22,55 @@
 .product-list-sidebar {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 20px;
+  position: sticky;
+  top: 92px;
 }
 
-/* 移动端 (<768px): 单列堆叠 */
-@media (max-width: 768px) {
-  .product-list-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* 工具栏 */
+/* ========================================
+   TOOLBAR
+   ======================================== */
 .product-list-toolbar {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
   margin-bottom: 24px;
-  padding: 16px;
-  background: var(--white, #fff);
-  border: 1px solid var(--border, #e5e7eb);
-  border-radius: 12px;
+  padding: 14px 18px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
   flex-wrap: wrap;
 }
 
 .product-list-toggle {
-  display: flex;
+  display: inline-flex;
   gap: 4px;
-  background: var(--bg-secondary, #f5f5f5);
+  background: #f1f5f9;
   padding: 4px;
-  border-radius: 8px;
+  border-radius: 10px;
 }
 
 .product-list-toggle-btn {
-  padding: 8px 16px;
+  padding: 7px 16px;
   background: transparent;
   border: none;
-  border-radius: 6px;
+  border-radius: 7px;
   cursor: pointer;
-  font-size: 14px;
-  color: var(--text-light, #666);
-  transition: all 0.15s;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #475569;
+  transition: all 0.18s ease;
 }
 
 .product-list-toggle-btn:hover {
-  color: var(--text, #1a1a1a);
+  color: #0f172a;
 }
 
 .product-list-toggle-btn.active {
-  background: var(--primary, #0969da);
-  color: #fff;
-  font-weight: 500;
+  background: #ffffff;
+  color: var(--primary, #133c8a);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
 }
 
 .product-list-search {
@@ -98,70 +81,155 @@
 
 .product-list-search input {
   width: 100%;
-  padding: 8px 32px 8px 12px;
-  border: 1px solid var(--border, #e5e7eb);
-  border-radius: 8px;
+  padding: 9px 36px 9px 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
   font-size: 14px;
+  color: #0f172a;
+  background: #f8fafc;
   box-sizing: border-box;
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
 }
 
 .product-list-search input:focus {
   outline: none;
-  border-color: var(--primary, #0969da);
+  background: #ffffff;
+  border-color: var(--primary, #133c8a);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
 }
 
 .product-list-search-clear {
   position: absolute;
-  right: 8px;
+  right: 10px;
   top: 50%;
   transform: translateY(-50%);
   background: transparent;
   border: none;
   font-size: 18px;
-  color: var(--text-light, #666);
+  color: #64748b;
   cursor: pointer;
   padding: 0 4px;
 }
 
 .product-list-search-clear:hover {
-  color: var(--text, #1a1a1a);
+  color: #0f172a;
 }
 
 .product-list-count {
   font-size: 13px;
-  color: var(--text-light, #666);
+  font-weight: 600;
+  color: #475569;
+  background: #f1f5f9;
+  padding: 6px 12px;
+  border-radius: 999px;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
-/* 产品行 */
+.product-view-switch {
+  display: inline-flex;
+  gap: 4px;
+  background: #f1f5f9;
+  padding: 4px;
+  border-radius: 10px;
+}
+
+.product-view-btn {
+  width: 32px;
+  height: 30px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.18s ease;
+}
+
+.product-view-btn.active {
+  background: #ffffff;
+  color: var(--primary, #133c8a);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+}
+
+/* ========================================
+   GRID VIEW (DEFAULT COMMERCIAL CARDS)
+   ======================================== */
+.products-rows-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.products-rows-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
 .product-list-row {
   display: flex;
-  gap: 20px;
-  padding: 20px;
-  background: var(--white, #fff);
-  border: 1px solid var(--border, #e5e7eb);
-  border-radius: 12px;
-  margin-bottom: 12px;
-  transition: all 0.15s;
+  flex-direction: column;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  overflow: hidden;
+  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
 }
 
 .product-list-row:hover {
-  border-color: var(--primary, #0969da);
-  box-shadow: 0 2px 12px rgba(9, 105, 218, 0.06);
+  transform: translateY(-3px);
+  border-color: #cbd5e1;
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.07);
 }
 
 .product-list-row-thumb {
-  width: 120px;
-  height: 120px;
+  width: 100%;
+  height: 164px;
   flex-shrink: 0;
-  border-radius: 8px;
-  background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
+  background: linear-gradient(135deg, #0b192c 0%, #133c8a 100%);
   background-size: cover;
   background-position: center;
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  padding: 14px;
+  box-sizing: border-box;
+}
+
+.product-list-row-thumb::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(11, 25, 44, 0.08) 0%, rgba(11, 25, 44, 0.65) 100%);
+  pointer-events: none;
+}
+
+.product-thumb-overlay-badges {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.product-thumb-monogram {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -55%);
+  font-size: 38px;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.16);
+  letter-spacing: 0.06em;
+  pointer-events: none;
 }
 
 .product-list-row-body {
   flex: 1;
+  padding: 20px 22px 22px;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -170,82 +238,157 @@
 .product-list-row-title {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 6px;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
 }
 
 .product-list-row-title h3 {
   margin: 0;
   font-size: 18px;
-  font-weight: 600;
-  color: var(--text, #1a1a1a);
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.35;
 }
 
-.product-list-row-pricing {
-  display: flex;
-  gap: 12px;
-  font-size: 14px;
-  color: var(--text-light, #666);
-  margin-bottom: 8px;
+.product-list-row-title a {
+  color: inherit;
+  text-decoration: none;
 }
 
-.product-list-row-pricing .price-tier-amount {
-  color: var(--primary, #0969da);
-  font-weight: 500;
-}
-
-.product-list-row-platform {
-  font-size: 13px;
-  color: var(--text-light, #666);
+.product-list-row-title a:hover {
+  color: var(--primary, #133c8a);
 }
 
 .product-list-row-desc {
-  font-size: 14px;
-  color: var(--text-light, #666);
-  line-height: 1.5;
-  margin-bottom: 12px;
+  font-size: 13.8px;
+  color: #475569;
+  line-height: 1.65;
+  margin-bottom: 14px;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
 
-.product-list-row-action {
+.product-row-features {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.product-row-feature-pill {
+  font-size: 12px;
+  color: #334155;
+  background: #f1f5f9;
+  padding: 4px 10px;
+  border-radius: 6px;
+}
+
+.product-list-row-footer {
   margin-top: auto;
-  align-self: flex-end;
+  padding-top: 14px;
+  border-top: 1px solid #f1f5f9;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.product-list-row-pricing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 13px;
+  color: #64748b;
+  font-variant-numeric: tabular-nums;
+}
+
+.product-list-row-pricing .price-tier-amount {
+  color: var(--primary, #133c8a);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.product-list-row-platform {
+  font-size: 13px;
+  font-weight: 500;
+  color: #475569;
+}
+
+.product-list-row-action {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .product-list-row-btn {
-  padding: 8px 20px;
-  background: var(--primary, #0969da);
-  color: #fff;
-  border: none;
+  padding: 8px 16px;
+  background: var(--primary, #133c8a);
+  color: #ffffff;
+  border: 1px solid var(--primary, #133c8a);
   border-radius: 8px;
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 13.5px;
+  font-weight: 600;
   cursor: pointer;
   text-decoration: none;
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.18s ease, transform 0.18s ease;
 }
 
 .product-list-row-btn:hover {
-  background: var(--primary-dark, #0550ae);
+  background: #0b192c;
+  border-color: #0b192c;
 }
 
-/* Badge (复用已有 CSS, 但确保 .product-list-row 内的 badge 也显示) */
+.product-list-row-cart-btn {
+  padding: 8px 14px;
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.product-list-row-cart-btn:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+}
+
+/* ========================================
+   LIST VIEW VARIANT
+   ======================================== */
+.products-rows-list .product-list-row {
+  flex-direction: row;
+  align-items: stretch;
+}
+
+.products-rows-list .product-list-row-thumb {
+  width: 210px;
+  height: auto;
+  min-height: 156px;
+}
+
+/* ========================================
+   CATEGORY BADGES
+   ======================================== */
 .product-list-row .product-card-category-badge {
   display: inline-block;
-  padding: 2px 10px;
-  border-radius: 8px;
-  font-size: 11px;
-  font-weight: 500;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
 }
 
-/* 分类色 —— 与后台（public/css/pages/admin.css）同一套配色。
-   本页不加载 admin.css，分类色在这里补一份；上面那条 .product-list-row
-   规则特异性更高，尺寸由它决定，这里只负责底色与文字色。 */
 .badge-enterprise-product {
-  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
   color: white;
 }
 .badge-external-course {
@@ -264,19 +407,18 @@
   background: linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%);
   color: white;
 }
-/* 课程型徽章（product-list.html 的 isCourse 分支用）。
-   这两个类原本只定义在 admin.css，而本页不加载它，
-   于是「课程型」徽章没有任何底色，退化成一段裸文字。 */
 .badge-purple {
   background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
   color: white;
 }
 .badge-neutral {
-  background: #e5e5e5;
-  color: #333;
+  background: rgba(15, 23, 42, 0.72);
+  color: #f8fafc;
 }
 
-/* 分页 */
+/* ========================================
+   PAGINATION & STATES
+   ======================================== */
 .product-list-pagination {
   display: flex;
   justify-content: center;
@@ -285,21 +427,22 @@
 }
 
 .product-list-pagination button {
-  min-width: 36px;
-  height: 36px;
-  padding: 0 10px;
-  border: 1px solid var(--border, #e5e7eb);
-  background: var(--white, #fff);
-  color: var(--text, #1a1a1a);
-  border-radius: 6px;
+  min-width: 38px;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  border-radius: 8px;
   cursor: pointer;
-  font-size: 13px;
-  transition: all 0.15s;
+  font-size: 13.5px;
+  font-weight: 600;
+  transition: all 0.15s ease;
 }
 
 .product-list-pagination button:hover:not(:disabled) {
-  border-color: var(--primary, #0969da);
-  color: var(--primary, #0969da);
+  border-color: var(--primary, #133c8a);
+  color: var(--primary, #133c8a);
 }
 
 .product-list-pagination button:disabled {
@@ -308,63 +451,112 @@
 }
 
 .product-list-pagination button.active {
-  background: var(--primary, #0969da);
-  color: #fff;
-  border-color: var(--primary, #0969da);
-  font-weight: 500;
+  background: var(--primary, #133c8a);
+  color: #ffffff;
+  border-color: var(--primary, #133c8a);
 }
 
 .product-list-pagination .ellipsis {
   padding: 0 4px;
-  color: var(--text-light, #666);
+  color: #64748b;
   display: inline-flex;
   align-items: center;
 }
 
-/* 空/错误状态 */
+.product-list-loading,
 .product-list-empty,
 .product-list-error {
+  grid-column: 1 / -1;
   text-align: center;
-  padding: 80px 20px;
-  color: var(--text-light, #666);
+  padding: 64px 20px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  color: #64748b;
 }
 
 .product-list-error {
-  color: #cf222e;
+  color: #dc2626;
 }
 
 .product-list-empty .clear-search-btn {
-  margin-top: 12px;
-  padding: 6px 16px;
-  background: var(--primary, #0969da);
+  margin-top: 14px;
+  padding: 8px 18px;
+  background: var(--primary, #133c8a);
   color: #fff;
   border: none;
-  border-radius: 6px;
-  font-size: 13px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
   cursor: pointer;
 }
 
-/* 侧栏卡片 */
+/* ========================================
+   SIDEBAR CARDS
+   ======================================== */
 .sidebar-card {
-  background: var(--white, #fff);
-  border: 1px solid var(--border, #e5e7eb);
-  border-radius: 12px;
-  padding: 20px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 22px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
 }
 
 .sidebar-card h3 {
-  margin: 0 0 16px;
+  margin: 0 0 14px;
   font-size: 16px;
-  font-weight: 600;
-  color: var(--text, #1a1a1a);
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.sidebar-cta-card {
+  background: linear-gradient(135deg, #0b192c 0%, #133c8a 100%);
+  color: #ffffff;
+  border-radius: 16px;
+  padding: 24px;
+}
+
+.sidebar-cta-card h3 {
+  color: #ffffff;
+  font-size: 17px;
+  font-weight: 700;
+  margin: 0 0 8px;
+}
+
+.sidebar-cta-card p {
+  color: rgba(226, 232, 240, 0.85);
+  font-size: 13.5px;
+  line-height: 1.65;
+  margin: 0 0 18px;
+}
+
+.sidebar-cta-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 11px 16px;
+  background: #ffffff;
+  color: #0b192c;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  box-sizing: border-box;
+  transition: transform 0.18s ease;
+}
+
+.sidebar-cta-btn:hover {
+  transform: translateY(-1px);
 }
 
 .sidebar-card-link {
   display: block;
-  margin-top: 12px;
+  margin-top: 14px;
   text-align: center;
-  font-size: 13px;
-  color: var(--primary, #0969da);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--primary, #133c8a);
   text-decoration: none;
 }
 
@@ -372,9 +564,9 @@
   text-decoration: underline;
 }
 
-/* FAQ accordion (侧栏) */
+/* FAQ accordion */
 .sidebar-faq-item {
-  border-bottom: 1px solid var(--border, #e5e7eb);
+  border-bottom: 1px solid #f1f5f9;
   padding: 12px 0;
 }
 
@@ -388,19 +580,20 @@
 }
 
 .sidebar-faq-q {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--text, #1a1a1a);
+  font-size: 13.8px;
+  font-weight: 600;
+  color: #1e293b;
   cursor: pointer;
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
 }
 
 .sidebar-faq-q::after {
   content: '▸';
   font-size: 12px;
-  color: var(--text-light, #666);
+  color: #64748b;
   transition: transform 0.15s;
 }
 
@@ -411,8 +604,8 @@
 .sidebar-faq-a {
   display: none;
   font-size: 13px;
-  color: var(--text-light, #666);
-  line-height: 1.6;
+  color: #475569;
+  line-height: 1.65;
   margin-top: 8px;
 }
 
@@ -423,23 +616,42 @@
 .sidebar-faq-loading {
   padding: 16px 0;
   text-align: center;
-  color: var(--text-light, #666);
+  color: #64748b;
   font-size: 13px;
 }
 
-/* 移动端产品行适配 */
-@media (max-width: 768px) {
-  .product-list-row {
+/* ========================================
+   RESPONSIVE
+   ======================================== */
+@media (max-width: 1024px) {
+  .product-list-grid {
+    grid-template-columns: 1fr;
+  }
+  .product-list-sidebar {
+    position: static;
+  }
+}
+
+@media (max-width: 720px) {
+  .product-list-container {
+    padding: 0 18px;
+    margin: 28px auto 52px;
+  }
+  .products-rows-grid {
+    grid-template-columns: 1fr;
+  }
+  .products-rows-list .product-list-row {
     flex-direction: column;
   }
-
-  .product-list-row-thumb {
+  .products-rows-list .product-list-row-thumb {
     width: 100%;
     height: 160px;
   }
-
   .product-list-toolbar {
     flex-direction: column;
     align-items: stretch;
+  }
+  .product-view-switch {
+    align-self: flex-end;
   }
 }
