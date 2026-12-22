@@ -102,18 +102,24 @@
 静态资源带 7 天 `immutable` 缓存，**改动必须升 `?v=`**：
 
 - 改 `public/js/**` 或 `public/css/**` → 升对应脚本/样式的 `?v=`；
-- 批量升版：`node scripts/sync-up.js` 之前先跑版本号升级脚本
-  （见 `Up/` 同步流程），确保 26 个后台页面引用一致。
+- 批量升版：改完共享层后统一跑一次版本号脚本，确保 25 个后台页面引用一致；
+- 注意 `public/js/lucide-icons.js` 与 `public/js/admin-theme.js` 早期**没有** `?v=`，
+  浏览器会一直用 7 天前的旧副本 —— 改动这两处必须先补版本号。
 
 ## 6. 质量门禁与部署
 
 ```bash
-npm run lint          # node --check 全部 JS（含 public/js）
-npm test              # node --test "test/*.test.js"
-node scripts/sync-up.js   # 镜像源码到 Up/ 并逐文件 SHA256 校验
+npm run lint               # node --check 全部 JS（含 public/js）
+npm test                   # node --test "test/*.test.js"
+node scripts/sync-up.js    # 可选：生成部署包副本 Up/ 并逐文件 SHA256 校验
 ```
 
-- `Up/` 是部署包镜像：服务器只跑 `Up/` 里的代码，**改完代码必须同步**；
-- 同步脚本会删除 `Up/` 中源已移除的文件（例如已下线的 `admin.html`），
-  避免服务器继续对外提供旧页面；
+- **部署主流程是 `git pull`**：服务器上执行 `git pull` 后重启进程即可（见 DEPLOY.md）。
+  仓库里只有一份源码，不存在「改了忘了同步」的问题。
+- `Up/` 是**可选的本地部署包副本**（用于「只上传目录」式的部署），
+  由 `scripts/sync-up.js` 从源码生成，逐文件 SHA256 校验；
+  脚本会顺带清掉副本里源已删除的文件（例如已下线的 `admin.html`），
+  避免服务器继续对外提供旧页面。
+  用完可以随时删掉：`node scripts/sync-up.js` 可随时重建。
+- `Up/` 不进版本库（已在 .gitignore 中）。
 - 后端/路由改动需要**重启服务**才生效；纯静态资源改动即时生效。
