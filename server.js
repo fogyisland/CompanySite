@@ -13,6 +13,7 @@ process.on('uncaughtException', (err) => {
 const express = require('express');
 const session = require('express-session');
 const MySQLStoreFactory = require('express-mysql-session');
+const { createResilientSessionStore } = require('./lib/session-store');
 const mysql = require('mysql2/promise');
 const cors = require('cors');
 const path = require('path');
@@ -457,6 +458,13 @@ const sessionStore = new MySQLStore({
   expiration: 30 * 24 * 60 * 60 * 1000
 }, sessionPool);
 
+// 会话存储包一层错误兜底（见 lib/session-store.js）：
+// sessionPool 在进程启动时就绑定了当时那套库参数 —— /init 向导写完新的 .env
+// 后不重启进程，存储就会指向旧库。此时浏览器带着 cookie 的每个请求
+// 都会让读会话失败，原本会一路冒泡成 500（整站连 favicon 都挂）。
+// 降级后表现为「会话读不到 = 未登录」，受保护页面跳登录，页面本身正常返回。
+const resilientSessionStore = createResilientSessionStore(sessionStore);
+
 // 安全启动检查：强制生产使用非占位密钥
 const PLACEHOLDER_SECRETS = new Set([
   'booming-tech-secret-key-change-in-production',
@@ -522,7 +530,7 @@ if (!process.env.MCP_TOKEN) {
 }
 
 app.use(session({
-  store: sessionStore,
+  store: resilientSessionStore,
   secret: process.env.SESSION_SECRET,
   resave: false,
   saveUninitialized: false,
@@ -1149,6 +1157,18 @@ require('./routes/support')(app, {
 app.use((err, req, res, next) => {
   console.error('[Express Error]', req.method, req.url, '-', err.message);
   if (res.headersSent) return next(err);
+
+  // 保留错误自带的 4xx 状态码。
+  // 以前一律回 500：静态文件缺失（sendFile 的 ENOENT）本来是 404，
+  // 却被报成 500 —— 排查时会被带偏，以为是服务端炸了。
+  const status = err.status || err.statusCode;
+  if (Number.isInteger(status) && status >= 400 && status < 500) {
+    if (err.code === 'ENOENT') {
+      return res.status(404).json({ error: '资源不存在' });
+    }
+    return res.status(status).json({ error: err.message || '请求无法处理' });
+  }
+
   res.status(500).json({ error: '服务器内部错误' });
 });
 
