@@ -7,358 +7,455 @@
   <link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/themes/theme-variables.css">
-  <link rel="stylesheet" href="/css/pages/admin.css?v=20260623-1503">
-  <link rel="stylesheet" href="/css/admin-theme.css?v=20260623-1503">
-  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20260622-1700">
+  <link rel="stylesheet" href="/css/pages/admin.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-theme.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20261222b">
   <!-- 安全渲染工具：转义 / 地址白名单的唯一事实来源（public/js/safe-html.js） -->
-  <script src="/js/safe-html.js?v=1"></script>
+  <script src="/js/safe-html.js?v=20261222c"></script>
+  <script src="/js/toast.js?v=20261222c"></script>
+  <script src="/js/admin-core.js?v=20261222c"></script>
 </head>
 <body>
   <div class="admin-layout">
     <main class="admin-main">
       <div class="page-header">
-        <h1>安装记录管理</h1>
+        <div>
+          <h1>安装记录管理</h1>
+          <p class="page-desc">统计与搜索口径为当前已加载的记录；「剩余天数」为空表示到期时间未知。</p>
+        </div>
       </div>
-
-      <div class="message" id="message"></div>
 
       <div class="stats-grid">
         <div class="stat-card">
-          <div class="stat-number" id="total-installs">0</div>
-          <div class="stat-label">总安装数</div>
+          <div class="number" id="total-installs">—</div>
+          <div class="label">总安装数</div>
         </div>
-        <div class="stat-card success">
-          <div class="stat-number" id="active-installs">0</div>
-          <div class="stat-label">有效</div>
+        <div class="stat-card">
+          <div class="number" id="active-installs">—</div>
+          <div class="label">有效</div>
         </div>
-        <div class="stat-card warning">
-          <div class="stat-number" id="expiring-installs">0</div>
-          <div class="stat-label">7天内到期</div>
+        <div class="stat-card">
+          <div class="number" id="expiring-installs">—</div>
+          <div class="label">7天内到期</div>
         </div>
-        <div class="stat-card danger">
-          <div class="stat-number" id="expired-installs">0</div>
-          <div class="stat-label">已过期</div>
+        <div class="stat-card">
+          <div class="number" id="expired-installs">—</div>
+          <div class="label">已过期</div>
         </div>
       </div>
 
       <div class="card">
         <div class="search-box">
-          <input type="text" id="search-input" placeholder="搜索软件名称、用户或邮箱..." oninput="filterInstalls()">
+          <label class="sr-only" for="search-input">按软件名称、用户、邮箱或组织搜索</label>
+          <input type="text" id="search-input" placeholder="搜索软件名称、用户或邮箱..." autocomplete="off">
         </div>
         <div class="table-container">
           <table class="data-table">
             <thead>
               <tr>
-                <th>ID</th>
-                <th>软件名称</th>
-                <th>用户</th>
-                <th>邮箱</th>
-                <th>组织/公司</th>
-                <th>MAC地址</th>
-                <th>安装日期</th>
-                <th>到期日期</th>
-                <th>剩余天数</th>
-                <th>操作</th>
+                <th scope="col">ID</th>
+                <th scope="col">软件名称</th>
+                <th scope="col">用户</th>
+                <th scope="col">邮箱</th>
+                <th scope="col">组织/公司</th>
+                <th scope="col">MAC地址</th>
+                <th scope="col">安装日期</th>
+                <th scope="col">到期日期</th>
+                <th scope="col">剩余天数</th>
+                <th scope="col">操作</th>
               </tr>
             </thead>
             <tbody id="installs-tbody">
-              <tr><td colspan="10" class="empty-state">加载中...</td></tr>
+              <tr><td colspan="10" class="loading-state">加载中...</td></tr>
             </tbody>
           </table>
+        </div>
+        <div class="pagination">
+          <button type="button" id="prev-page">上一页</button>
+          <span id="page-info">第 1 页</span>
+          <button type="button" id="next-page">下一页</button>
         </div>
       </div>
     </main>
   </div>
 
-  <div class="modal" id="detail-modal">
-    <div class="modal-content">
-      <button class="modal-close" onclick="closeModal()">&times;</button>
-      <h3>安装详情 - #<span id="modal-id"></span></h3>
+  <!-- 详情弹窗 -->
+  <div class="modal-backdrop" id="detail-modal" hidden>
+    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1">
+      <h3 id="modal-title"><span id="modal-title-text">安装详情</span>
+        <button type="button" class="modal-close" id="modal-close" aria-label="关闭安装详情">&times;</button>
+      </h3>
       <div id="modal-content"></div>
     </div>
   </div>
 
   <script>
-    let installations = [];
+    /**
+     * 安装记录管理（管理员）。
+     *
+     * 关键点：
+     * - remainingDays 可能为 null（expire_date 为空）。旧代码 `inst.remainingDays || 0`
+     *   会把 null 变成 0，null 因此被误判成「已过期」；这里统一用 Number.isFinite 判定。
+     * - 排序必须在副本上做（data.sort(...) 会原地改写全局数组，
+     *   导致统计与搜索的口径随操作顺序漂移）。
+     * - 加载失败时补错误态 + 重试，并把统计卡重置为「—」，不再残留 undefined。
+     */
+    (function () {
+      'use strict';
 
-    async function loadSettings() {
-      try {
-        const response = await fetch('/api/settings', { credentials: 'include' });
-        if (!response.ok && response.status === 401) {
-          window.location.href = '/login';
+      var PAGE_SIZE = 50;
+
+      var state = {
+        items: [],
+        total: 0,
+        offset: 0,
+        keyword: '',
+        serverPaging: false
+      };
+
+      var tbody = document.getElementById('installs-tbody');
+      var modal = document.getElementById('detail-modal');
+      var lastFocused = null;
+
+      function escapeHtml(value) {
+        return SafeHtml.escapeHtml(value);
+      }
+
+      function formatDate(value) {
+        if (!value) return '-';
+        var date = new Date(value);
+        if (isNaN(date.getTime())) return '-';
+        return date.toLocaleDateString('zh-CN');
+      }
+
+      /** remainingDays 可能是 null / undefined / 非数字，统一返回 number 或 null。 */
+      function getRemainingDays(installation) {
+        var value = installation.remainingDays;
+        if (value === null || value === undefined || value === '') return null;
+        var days = Number(value);
+        if (!isFinite(days)) return null;
+        return days;
+      }
+
+      function getRemainingText(days) {
+        if (days === null) return '未知';
+        if (days <= 0) return '已过期';
+        return days + ' 天';
+      }
+
+      function getStatusBadge(days) {
+        if (days === null) return '<span class="badge badge-neutral">状态未知</span>';
+        if (days <= 0) return '<span class="badge badge-danger">已过期</span>';
+        if (days <= 7) return '<span class="badge badge-warning">即将到期</span>';
+        return '<span class="badge badge-success">有效</span>';
+      }
+
+      function getFilteredItems() {
+        var keyword = state.keyword.trim().toLowerCase();
+        if (!keyword) return state.items.slice();
+        return state.items.filter(function (installation) {
+          var fields = [installation.softwareName, installation.userName, installation.userEmail, installation.organization];
+          for (var i = 0; i < fields.length; i += 1) {
+            var text = fields[i] === null || fields[i] === undefined ? '' : String(fields[i]);
+            if (text.toLowerCase().indexOf(keyword) !== -1) return true;
+          }
+          return false;
+        });
+      }
+
+      function getPageItems() {
+        var filtered = getFilteredItems();
+        // 副本上排序，避免污染全局数组
+        filtered.sort(function (a, b) {
+          return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+        });
+        if (state.serverPaging) return filtered;
+        return filtered.slice(state.offset, state.offset + PAGE_SIZE);
+      }
+
+      function renderLoading() {
+        tbody.innerHTML = '<tr><td colspan="10" class="loading-state">加载中...</td></tr>';
+      }
+
+      function renderError(message) {
+        tbody.innerHTML =
+          '<tr><td colspan="10" class="empty-state error">加载失败：' + escapeHtml(message) +
+          ' <button type="button" class="btn btn-sm" data-action="retry">重试</button></td></tr>';
+      }
+
+      function renderEmpty() {
+        tbody.innerHTML =
+          '<tr><td colspan="10" class="empty-state">' +
+          (state.keyword ? '没有匹配的安装记录' : '暂无安装记录') +
+          '</td></tr>';
+      }
+
+      function renderTable() {
+        var items = getPageItems();
+        if (!items.length) {
+          renderEmpty();
           return;
         }
-        const settings = await response.json();
 
-        if (settings.companyName) {
-          document.getElementById('header-logo-text').textContent = ' ' + settings.companyName + ' 管理后台';
-          document.title = settings.companyName + ' - 安装记录管理';
-        }
-
-        // Logo 地址先过白名单再转义 —— 管理员可控的字段不能直接拼进 HTML。
-        const logoUrl = SafeHtml.escapeHtml(SafeHtml.safeImageUrl(settings.logo));
-        if (logoUrl) {
-          document.getElementById('header-logo-icon').outerHTML =
-            '<img src="' + logoUrl + '?t=' + Date.now() + '" alt="Logo" id="header-logo-icon" style="height:40px;width:auto;">';
-        }
-
-        if (settings.siteTheme) {
-          document.documentElement.setAttribute('data-theme', settings.siteTheme);
-        }
-      } catch (error) {
-        console.error('Error loading settings:', error);
+        tbody.innerHTML = items.map(function (installation) {
+          var days = getRemainingDays(installation);
+          return '' +
+            '<tr>' +
+              '<td>#' + escapeHtml(installation.id) + '</td>' +
+              '<td>' + escapeHtml(installation.softwareName || '-') + '</td>' +
+              '<td>' + escapeHtml(installation.userName || '-') + '</td>' +
+              '<td>' + escapeHtml(installation.userEmail || '-') + '</td>' +
+              '<td>' + escapeHtml(installation.organization || '-') + '</td>' +
+              '<td>' + escapeHtml(installation.macAddress || '-') + '</td>' +
+              '<td>' + escapeHtml(formatDate(installation.installDate)) + '</td>' +
+              '<td>' + escapeHtml(formatDate(installation.expireDate)) + '</td>' +
+              '<td>' + getStatusBadge(days) + ' ' + escapeHtml(getRemainingText(days)) + '</td>' +
+              '<td class="table-actions">' +
+                '<button type="button" class="btn btn-sm btn-view" data-action="detail" data-id="' +
+                  escapeHtml(installation.id) + '">详情</button>' +
+                '<button type="button" class="btn btn-sm btn-danger" data-action="delete" data-id="' +
+                  escapeHtml(installation.id) + '">删除</button>' +
+              '</td>' +
+            '</tr>';
+        }).join('');
       }
-    }
 
-    async function loadInstallations() {
-      try {
-        const response = await fetch('/api/installs', { credentials: 'include' });
-        if (response.status === 401) {
-          window.location.href = '/login';
+      function updateStats() {
+        var items = getFilteredItems();
+        var active = 0;
+        var expiring = 0;
+        var expired = 0;
+
+        items.forEach(function (installation) {
+          var days = getRemainingDays(installation);
+          if (days === null) return;         // 到期时间未知，不计入任何一档
+          if (days <= 0) {
+            expired += 1;
+          } else if (days <= 7) {
+            expiring += 1;
+          } else {
+            active += 1;
+          }
+        });
+
+        document.getElementById('total-installs').textContent = String(items.length);
+        document.getElementById('active-installs').textContent = String(active);
+        document.getElementById('expiring-installs').textContent = String(expiring);
+        document.getElementById('expired-installs').textContent = String(expired);
+      }
+
+      function resetStats() {
+        document.getElementById('total-installs').textContent = '—';
+        document.getElementById('active-installs').textContent = '—';
+        document.getElementById('expiring-installs').textContent = '—';
+        document.getElementById('expired-installs').textContent = '—';
+      }
+
+      function renderPagination() {
+        var page = Math.floor(state.offset / PAGE_SIZE) + 1;
+        // 客户端分页时页数按过滤后的条数算；服务端分页时按后端给的 total 算
+        var total = state.serverPaging ? state.total : getFilteredItems().length;
+        var totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+        document.getElementById('page-info').textContent =
+          '第 ' + page + ' / ' + totalPages + ' 页 · 共 ' + total + ' 条';
+        document.getElementById('prev-page').disabled = state.offset <= 0;
+        document.getElementById('next-page').disabled = state.offset + PAGE_SIZE >= total;
+      }
+
+      async function loadInstallations() {
+        renderLoading();
+        try {
+          // withMeta：后端把总条数放在 X-Total-Count 响应头（响应体仍是数组）
+          var meta = await AdminCore.api(
+            '/api/installs?limit=' + PAGE_SIZE + '&offset=' + state.offset +
+              '&keyword=' + encodeURIComponent(state.keyword || ''),
+            { withMeta: true }
+          );
+          var data = meta.data;
+
+          if (Array.isArray(data)) {
+            state.items = data;
+            var totalHeader = meta.headers && meta.headers.get('X-Total-Count');
+            state.total = totalHeader !== null && totalHeader !== undefined && isFinite(Number(totalHeader))
+              ? Number(totalHeader)
+              : data.length;
+            // 总数来自响应头 → 服务端分页可用
+            state.serverPaging = true;
+          } else if (data && Array.isArray(data.items)) {
+            state.items = data.items;
+            state.total = isFinite(Number(data.total)) ? Number(data.total) : data.items.length;
+            state.serverPaging = true;
+          } else {
+            state.items = [];
+            state.total = 0;
+            state.serverPaging = false;
+          }
+
+          updateStats();
+          renderTable();
+          renderPagination();
+        } catch (error) {
+          if (error && error.isAuthError) return;
+          console.error('[admin-installations] 加载安装记录失败:', error);
+          state.items = [];
+          state.total = 0;
+          resetStats();
+          renderError(error && error.message ? error.message : '未知错误');
+          renderPagination();
+        }
+      }
+
+      function showDetail(id) {
+        var installation = null;
+        for (var i = 0; i < state.items.length; i += 1) {
+          if (String(state.items[i].id) === String(id)) {
+            installation = state.items[i];
+            break;
+          }
+        }
+        if (!installation) {
+          AdminCore.toast('未找到该安装记录', 'error');
           return;
         }
-        installations = await response.json();
-        renderStats();
-        renderTable();
-      } catch (error) {
-        console.error('Error loading installations:', error);
-        showMessage('加载安装记录失败', 'error');
+
+        var days = getRemainingDays(installation);
+
+        document.getElementById('modal-title-text').textContent = '安装详情 - #' + installation.id;
+        document.getElementById('modal-content').innerHTML = '' +
+          '<div class="detail-item">' +
+            '<label for="detail-software">软件名称</label>' +
+            '<input type="text" id="detail-software" value="' + escapeHtml(installation.softwareName || '-') + '" readonly>' +
+          '</div>' +
+          '<div class="detail-item">' +
+            '<label for="detail-version">软件版本</label>' +
+            '<input type="text" id="detail-version" value="' + escapeHtml(installation.softwareVersion || '-') + '" readonly>' +
+          '</div>' +
+          '<div class="detail-item">' +
+            '<label for="detail-user">用户名称</label>' +
+            '<input type="text" id="detail-user" value="' + escapeHtml(installation.userName || '-') + '" readonly>' +
+          '</div>' +
+          '<div class="detail-item">' +
+            '<label for="detail-email">邮箱地址</label>' +
+            '<input type="text" id="detail-email" value="' + escapeHtml(installation.userEmail || '-') + '" readonly>' +
+          '</div>' +
+          '<div class="detail-item">' +
+            '<label for="detail-org">组织/公司</label>' +
+            '<input type="text" id="detail-org" value="' + escapeHtml(installation.organization || '-') + '" readonly>' +
+          '</div>' +
+          '<div class="detail-item">' +
+            '<label for="detail-mac">MAC地址</label>' +
+            '<input type="text" id="detail-mac" value="' + escapeHtml(installation.macAddress || '-') + '" readonly>' +
+          '</div>' +
+          '<div class="detail-item">' +
+            '<label for="detail-install">安装日期</label>' +
+            '<input type="text" id="detail-install" value="' + escapeHtml(formatDate(installation.installDate)) + '" readonly>' +
+          '</div>' +
+          '<div class="detail-item">' +
+            '<label for="detail-expire">到期日期</label>' +
+            '<input type="text" id="detail-expire" value="' + escapeHtml(formatDate(installation.expireDate)) + '" readonly>' +
+          '</div>' +
+          '<div class="detail-item">' +
+            '<label for="detail-remaining">剩余天数</label>' +
+            '<span class="value">' + getStatusBadge(days) + ' ' + escapeHtml(getRemainingText(days)) + '</span>' +
+          '</div>' +
+          '<div class="detail-item">' +
+            '<label for="detail-status">记录状态</label>' +
+            '<input type="text" id="detail-status" value="' + escapeHtml(installation.status || '-') + '" readonly>' +
+          '</div>' +
+          '<div class="detail-item">' +
+            '<label for="detail-created">注册时间</label>' +
+            '<input type="text" id="detail-created" value="' + escapeHtml(formatDate(installation.createdAt)) + '" readonly>' +
+          '</div>';
+
+        openModal();
       }
-    }
 
-    function renderStats() {
-      const total = installations.length;
-      let active = 0;
-      let expiring = 0;
-      let expired = 0;
+      function openModal() {
+        lastFocused = document.activeElement;
+        modal.hidden = false;
+        var closeBtn = document.getElementById('modal-close');
+        if (closeBtn) closeBtn.focus();
+      }
 
-      installations.forEach(inst => {
-        if (inst.remainingDays > 7) {
-          active++;
-        } else if (inst.remainingDays > 0) {
-          expiring++;
-        } else {
-          expired++;
+      function closeModal() {
+        if (modal.hidden) return;
+        modal.hidden = true;
+        if (lastFocused && typeof lastFocused.focus === 'function') {
+          lastFocused.focus();
+        }
+        lastFocused = null;
+      }
+
+      async function deleteInstallation(id, button) {
+        if (!confirm('确定要删除此安装记录吗？')) return;
+        await AdminCore.withBusy(button, async function () {
+          try {
+            await AdminCore.api('/api/installs/' + encodeURIComponent(id), { method: 'DELETE' });
+            AdminCore.toast('删除成功', 'success');
+            await loadInstallations();
+          } catch (error) {
+            if (error && error.isAuthError) return;
+            console.error('[admin-installations] 删除失败:', error);
+            AdminCore.toast(error && error.message ? error.message : '删除失败', 'error');
+          }
+        }, '删除中...');
+      }
+
+      tbody.addEventListener('click', function (event) {
+        var btn = event.target.closest('[data-action]');
+        if (!btn) return;
+        var action = btn.getAttribute('data-action');
+        var id = btn.getAttribute('data-id');
+
+        if (action === 'detail') {
+          showDetail(id);
+        } else if (action === 'delete') {
+          deleteInstallation(id, btn);
+        } else if (action === 'retry') {
+          loadInstallations();
         }
       });
 
-      document.getElementById('total-installs').textContent = total;
-      document.getElementById('active-installs').textContent = active;
-      document.getElementById('expiring-installs').textContent = expiring;
-      document.getElementById('expired-installs').textContent = expired;
-    }
-
-    function filterInstalls() {
-      const search = document.getElementById('search-input').value.toLowerCase();
-      const filtered = installations.filter(inst =>
-        !search ||
-        (inst.softwareName && inst.softwareName.toLowerCase().includes(search)) ||
-        (inst.userName && inst.userName.toLowerCase().includes(search)) ||
-        (inst.userEmail && inst.userEmail.toLowerCase().includes(search)) ||
-        (inst.organization && inst.organization.toLowerCase().includes(search))
-      );
-      renderTableData(filtered);
-    }
-
-    function renderTable() {
-      renderTableData(installations);
-    }
-
-    function renderTableData(data) {
-      const tbody = document.getElementById('installs-tbody');
-
-      if (!data || data.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="10" class="empty-state">暂无安装记录</td></tr>';
-        return;
-      }
-
-      data.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-
-      tbody.innerHTML = data.map(inst => {
-        const remaining = inst.remainingDays || 0;
-        let daysClass = '';
-        let daysText = remaining > 0 ? remaining + ' 天' : '已过期';
-
-        if (remaining <= 0) {
-          daysClass = 'danger';
-        } else if (remaining <= 7) {
-          daysClass = 'warning';
-        }
-
-        return `
-          <tr>
-            <td>#${escapeHtml(inst.id)}</td>
-            <td>${escapeHtml(inst.softwareName)}</td>
-            <td>${escapeHtml(inst.userName)}</td>
-            <td>${escapeHtml(inst.userEmail)}</td>
-            <td>${escapeHtml(inst.organization || '-')}</td>
-            <td>${escapeHtml(inst.macAddress || '-')}</td>
-            <td>${formatDate(inst.installDate)}</td>
-            <td>${formatDate(inst.expireDate)}</td>
-            <td><span class="status-badge ${remaining <= 0 ? 'expired' : remaining <= 7 ? 'warning' : 'active'}">${escapeHtml(daysText)}</span></td>
-            <td>
-              <button class="btn btn-sm" onclick="showDetail(${escapeHtml(inst.id)})">详情</button>
-              <button class="btn btn-sm btn-danger" onclick="deleteInstall(${escapeHtml(inst.id)})">删除</button>
-            </td>
-          </tr>
-        `;
-      }).join('');
-    }
-
-    /**
-     * HTML 转义 —— 统一走 SafeHtml（public/js/safe-html.js），那里是唯一事实来源。
-     *
-     * 原实现（div.textContent → innerHTML）只转义 & < >、**不转义引号**，
-     * 放在属性上下文里形同虚设；`if (!text) return ''` 还会把数字 0 变成空串。
-     */
-    function escapeHtml(text) {
-      return SafeHtml.escapeHtml(text);
-    }
-
-    function formatDate(dateStr) {
-      if (!dateStr) return '-';
-      return new Date(dateStr).toLocaleDateString('zh-CN');
-    }
-
-    function showDetail(id) {
-      const inst = installations.find(i => i.id === id);
-      if (!inst) return;
-
-      const remaining = inst.remainingDays || 0;
-      let statusText = '有效';
-      let statusClass = 'active';
-      if (remaining <= 0) {
-        statusText = '已过期';
-        statusClass = 'expired';
-      } else if (remaining <= 7) {
-        statusText = '即将到期';
-        statusClass = 'warning';
-      }
-
-      document.getElementById('modal-id').textContent = inst.id;
-      document.getElementById('modal-content').innerHTML = `
-        <div class="detail-item">
-          <span class="label">软件名称：</span>
-          <span>${escapeHtml(inst.softwareName)}</span>
-        </div>
-        <div class="detail-item">
-          <span class="label">软件版本：</span>
-          <span>${escapeHtml(inst.softwareVersion || '-')}</span>
-        </div>
-        <div class="detail-item">
-          <span class="label">用户名称：</span>
-          <span>${escapeHtml(inst.userName)}</span>
-        </div>
-        <div class="detail-item">
-          <span class="label">邮箱地址：</span>
-          <span>${escapeHtml(inst.userEmail)}</span>
-        </div>
-        <div class="detail-item">
-          <span class="label">组织/公司：</span>
-          <span>${escapeHtml(inst.organization || '-')}</span>
-        </div>
-        <div class="detail-item">
-          <span class="label">MAC地址：</span>
-          <span>${escapeHtml(inst.macAddress || '-')}</span>
-        </div>
-        <div class="detail-item">
-          <span class="label">安装日期：</span>
-          <span>${formatDate(inst.installDate)}</span>
-        </div>
-        <div class="detail-item">
-          <span class="label">到期日期：</span>
-          <span>${formatDate(inst.expireDate)}</span>
-        </div>
-        <div class="detail-item">
-          <span class="label">剩余天数：</span>
-          <span class="status-badge ${remaining <= 0 ? 'expired' : remaining <= 7 ? 'warning' : 'active'}">${remaining > 0 ? remaining + ' 天' : '已过期'}</span>
-        </div>
-        <div class="detail-item">
-          <span class="label">状态：</span>
-          <span class="status-badge ${statusClass}">${statusText}</span>
-        </div>
-        <div class="detail-item">
-          <span class="label">注册时间：</span>
-          <span>${formatDate(inst.createdAt)}</span>
-        </div>
-      `;
-      document.getElementById('detail-modal').classList.add('active');
-    }
-
-    function closeModal() {
-      document.getElementById('detail-modal').classList.remove('active');
-    }
-
-    async function deleteInstall(id) {
-      if (!confirm('确定要删除此安装记录吗？')) {
-        return;
-      }
-
-      try {
-        const response = await fetch('/api/installs/' + id, {
-          method: 'DELETE',
-          credentials: 'include'
-        });
-
-        if (!response.ok) {
-          if (response.status === 401) {
-            window.location.href = '/login';
-            return;
-          }
-          const data = await response.json();
-          showMessage(data.error || '删除失败', 'error');
-          return;
-        }
-        showMessage('删除成功', 'success');
+      document.getElementById('prev-page').addEventListener('click', function () {
+        if (state.offset <= 0) return;
+        state.offset = Math.max(0, state.offset - PAGE_SIZE);
         loadInstallations();
-      } catch (error) {
-        console.error('Error deleting installation:', error);
-        showMessage('删除失败', 'error');
-      }
-    }
+      });
 
-    function showMessage(text, type) {
-      const msg = document.getElementById('message');
-      msg.textContent = text;
-      msg.className = 'message ' + type;
-      setTimeout(() => {
-        msg.className = 'message';
-      }, 4000);
-    }
+      document.getElementById('next-page').addEventListener('click', function () {
+        state.offset += PAGE_SIZE;
+        loadInstallations();
+      });
 
-    document.getElementById('detail-modal').addEventListener('click', function(e) {
-      if (e.target === this) closeModal();
-    });
+      var searchTimer = null;
+      document.getElementById('search-input').addEventListener('input', function (event) {
+        state.keyword = event.target.value || '';
+        clearTimeout(searchTimer);
+        // 关键词过滤下沉到服务端（/api/installs?keyword=…）：
+        // 服务端分页时若只在当前页里过滤，翻页会漏掉别的页上的匹配项。
+        searchTimer = setTimeout(function () {
+          state.offset = 0;
+          loadInstallations();
+        }, 300);
+      });
 
-    document.addEventListener('DOMContentLoaded', () => {
-      loadSettings();
-      loadInstallations();
-    });
+      document.getElementById('modal-close').addEventListener('click', closeModal);
 
-    function toggleSidebarSubmenu(link) {
-      const submenu = link.nextElementSibling;
-      if (submenu && submenu.classList.contains('sidebar-submenu')) {
-        submenu.classList.toggle('open');
-        link.classList.toggle('open');
-      }
-    }
+      modal.addEventListener('click', function (event) {
+        if (event.target === modal) closeModal();
+      });
 
-    const currentPath = window.location.pathname;
-    document.querySelectorAll('.sidebar-nav a').forEach(link => {
-      const href = link.getAttribute('href');
-      if (href === currentPath || href === currentPath + '/') {
-        link.classList.add('active');
-        const submenu = link.closest('.sidebar-submenu');
-        if (submenu) {
-          submenu.classList.add('open');
-          const parentLink = submenu.previousElementSibling;
-          if (parentLink) parentLink.classList.add('open');
-        }
-      }
-    });
+      document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && !modal.hidden) closeModal();
+      });
+
+      document.addEventListener('DOMContentLoaded', function () {
+        loadInstallations();
+      });
+    })();
   </script>
-  <script src="/js/admin-theme.js" defer></script>
-  <script src="/js/lucide-icons.js"></script>
-  <script src="/js/admin-sidebar.js?v=20260622-2300" defer></script>
+  <script src="/js/admin-theme.js?v=20261222c" defer></script>
+  <script src="/js/lucide-icons.js?v=20261222c"></script>
+  <script src="/js/admin-sidebar.js?v=20261222c" defer></script>
 </body>
 </html>

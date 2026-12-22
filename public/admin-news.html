@@ -6,78 +6,143 @@
   <title>动态管理 - 博铭后台</title>
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/themes/theme-variables.css">
-  <link rel="stylesheet" href="/css/pages/admin.css?v=20260623-1503">
-  <link rel="stylesheet" href="/css/admin-theme.css?v=20260623-1503">
+  <link rel="stylesheet" href="/css/pages/admin.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-theme.css?v=20261222b">
   <link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
-  <script src="/js/admin-theme.js" defer></script>
+  <script src="/js/admin-theme.js?v=20261222c" defer></script>
   <link href="/vendor/quill/1.3.7/quill.snow.css" rel="stylesheet">
   <script src="/vendor/quill/1.3.7/quill.min.js" defer></script>
   <style>
-    .news-toolbar { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; padding: 12px; background: var(--admin-bg-card, #fff); border: 1px solid var(--admin-border, #e5e7eb); border-radius: var(--admin-radius, 4px); }
-    .news-toolbar select, .news-toolbar input { padding: 6px 12px; border: 1px solid var(--admin-border, #e5e7eb); border-radius: var(--admin-radius, 4px); font-size: var(--admin-font-size-base, 13px); background: var(--admin-bg-card, #fff); color: var(--admin-text-primary, #1a1a1a); }
-    .news-list { background: var(--admin-bg-card, #fff); border: 1px solid var(--admin-border, #e5e7eb); border-radius: var(--admin-radius, 4px); }
-    .news-list-item { padding: 12px 16px; border-bottom: 1px solid var(--admin-border-light, #f0f0f0); display: flex; align-items: center; gap: 12px; }
+    /* hidden 属性优先于任何 display 规则（面板 / 按钮的显隐都用 hidden） */
+    [hidden] { display: none !important; }
+
+    .news-stat-success { color: var(--admin-success, #1a7f37); }
+    .news-stat-warning { color: var(--admin-warning, #9a6700); }
+    .news-stat-info { color: var(--admin-primary, #0969da); }
+
+    .news-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 16px; padding: 14px 16px; background: var(--admin-bg-card, #fff); border: 1px solid var(--admin-border, #d0d7de); border-radius: var(--admin-radius, 8px); }
+    .news-toolbar select, .news-toolbar input { padding: 7px 12px; border: 1px solid var(--admin-border, #d0d7de); border-radius: var(--admin-radius, 8px); font-size: 13px; background: var(--admin-bg-card, #fff); color: var(--admin-text-primary, #24292f); }
+    .news-search-input { min-width: 220px; flex: 1; max-width: 320px; }
+    .news-toolbar-count { margin-left: auto; font-size: 12.5px; color: var(--admin-text-muted, #8c959f); }
+
+    .news-list { background: var(--admin-bg-card, #fff); border: 1px solid var(--admin-border, #d0d7de); border-radius: var(--admin-radius, 8px); overflow: hidden; }
+    .news-list-item { padding: 14px 16px; border-bottom: 1px solid var(--admin-border-light, #eaeef2); display: flex; align-items: center; gap: 14px; transition: background 0.15s ease; }
+    .news-list-item:hover { background: var(--admin-bg-hover, #f1f5f9); }
+    .news-list-item.is-editing { background: var(--admin-primary-bg, #ddf4ff); }
     .news-list-item:last-child { border-bottom: none; }
-    .news-list-item .news-title-text { flex: 1; font-weight: 500; }
-    .news-list-item .news-pinned { color: #f59e0b; }
-    .news-status-published { background: #d1fae5; color: #065f46; }
-    .news-status-draft { background: #fef3c7; color: #92400e; }
-    .news-editor-panel { background: var(--admin-bg-card, #fff); border: 1px solid var(--admin-border, #e5e7eb); border-radius: var(--admin-radius, 4px); padding: 20px; margin-top: 16px; }
+    .news-thumb { width: 56px; height: 40px; border-radius: 6px; object-fit: cover; border: 1px solid var(--admin-border, #d0d7de); flex-shrink: 0; background: var(--admin-bg-hover, #f1f5f9); }
+    .news-thumb-placeholder { width: 56px; height: 40px; border-radius: 6px; border: 1px solid var(--admin-border, #d0d7de); background: var(--admin-bg-hover, #f1f5f9); color: var(--admin-text-muted, #8c959f); font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .news-item-main { flex: 1; min-width: 0; }
+    .news-title-text { font-weight: 600; color: var(--admin-text-primary, #24292f); display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .news-meta-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 4px; font-size: 12px; color: var(--admin-text-muted, #8c959f); }
+    .news-item-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .news-pinned { color: var(--admin-warning, #9a6700); }
+    .news-list-actions { margin-top: 10px; }
+
+    .news-editor-panel { background: var(--admin-bg-card, #fff); border: 1px solid var(--admin-border, #d0d7de); border-radius: var(--admin-radius, 8px); padding: 24px; margin-top: 20px; box-shadow: var(--admin-shadow, 0 1px 2px rgba(0, 0, 0, 0.04)); }
+    .editor-panel-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 14px; margin-bottom: 18px; border-bottom: 1px solid var(--admin-border-light, #eaeef2); }
+    .editor-panel-header h2 { margin: 0; font-size: 16px; font-weight: 600; color: var(--admin-text-primary, #24292f); }
     .editor-field { margin-bottom: 14px; }
-    .editor-field label { display: block; font-weight: 500; margin-bottom: 6px; color: var(--admin-text-primary, #1a1a1a); }
-    .editor-field input, .editor-field textarea, .editor-field select { width: 100%; padding: 8px 12px; border: 1px solid var(--admin-border, #e5e7eb); border-radius: var(--admin-radius, 4px); font-size: var(--admin-font-size-base, 13px); background: var(--admin-bg-card, #fff); color: var(--admin-text-primary, #1a1a1a); box-sizing: border-box; }
-    .editor-field #news-editor-container { background: #fff; border-radius: var(--admin-radius, 4px); min-height: 360px; }
-    .editor-field #news-editor-container .ql-editor { min-height: 320px; font-size: 15px; line-height: 1.6; }
+    .editor-field label { display: block; font-weight: 600; font-size: 13px; margin-bottom: 6px; color: var(--admin-text-primary, #24292f); }
+    .editor-field input, .editor-field textarea, .editor-field select { width: 100%; padding: 9px 12px; border: 1px solid var(--admin-border, #d0d7de); border-radius: var(--admin-radius, 8px); font-size: 13.5px; background: var(--admin-bg-card, #fff); color: var(--admin-text-primary, #24292f); box-sizing: border-box; }
+    .editor-field #news-editor-container { background: #fff; border-radius: var(--admin-radius, 8px); min-height: 360px; }
+    .editor-field #news-editor-container .ql-editor { min-height: 320px; font-size: 15px; line-height: 1.65; }
     .editor-row { display: flex; gap: 12px; align-items: center; }
     .editor-row .editor-field { flex: 1; }
-    .admin-btn-primary { padding: 8px 16px; background: var(--admin-primary, #0969da); color: #fff; border: 1px solid var(--admin-primary, #0969da); border-radius: var(--admin-radius, 4px); cursor: pointer; font-size: var(--admin-font-size-base, 13px); }
-    .admin-btn-primary:hover { opacity: 0.9; }
-    .admin-btn-secondary { padding: 8px 16px; background: var(--admin-bg-card, #fff); color: var(--admin-text-primary, #1a1a1a); border: 1px solid var(--admin-border, #e5e7eb); border-radius: var(--admin-radius, 4px); cursor: pointer; font-size: var(--admin-font-size-base, 13px); }
-    .admin-btn-secondary:hover { background: var(--admin-bg-hover, #f6f8fa); }
+    .editor-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 16px; }
+    .editor-actions .spacer { margin-left: auto; }
     .cover-upload { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
     .cover-preview { min-height: 60px; min-width: 100px; display: flex; align-items: center; }
-    .cover-preview img { max-width: 200px; max-height: 120px; border-radius: 4px; border: 1px solid var(--admin-border, #e5e7eb); object-fit: cover; }
-    .cover-actions { display: flex; align-items: center; gap: 8px; }
+    .cover-preview img { max-width: 200px; max-height: 120px; border-radius: 6px; border: 1px solid var(--admin-border, #d0d7de); object-fit: cover; }
+    .cover-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .ai-hint-row { margin-top: 10px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+    @media (max-width: 820px) {
+      .news-list-item { flex-wrap: wrap; }
+      .news-item-actions { width: 100%; justify-content: flex-end; }
+      .editor-row { flex-direction: column; align-items: stretch; }
+    }
   </style>
-  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20260622-1700">
+  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20261222b">
+  <!-- DOMPurify 必须同步加载：不能依赖 defer，否则 window.DOMPurify 未就绪导致净化回退到纯文本 -->
+  <script src="/vendor/dompurify/3.0.6/purify.min.js"></script>
   <!-- 安全渲染工具：转义 / 地址白名单的唯一事实来源（public/js/safe-html.js） -->
-  <script src="/js/safe-html.js?v=1"></script>
+  <script src="/js/safe-html.js?v=20261222c"></script>
+  <script src="/js/admin-core.js?v=20261222c"></script>
 </head>
 <body>
   <div class="admin-layout">
     <main class="admin-main">
-      <h1 style="margin-bottom: 16px">动态管理</h1>
+      <div class="page-header">
+        <h1>动态管理</h1>
+        <div class="actions">
+          <a id="view-public-link" href="/news.html" target="_blank" rel="noopener" class="btn btn-secondary">查看公开动态页 →</a>
+          <button type="button" class="btn btn-primary" id="btn-create-news">+ 新建动态</button>
+        </div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="number" id="news-stat-total">0</div>
+          <div class="label">全部动态</div>
+        </div>
+        <div class="stat-card">
+          <div class="number news-stat-success" id="news-stat-published">0</div>
+          <div class="label">已发布</div>
+        </div>
+        <div class="stat-card">
+          <div class="number news-stat-warning" id="news-stat-draft">0</div>
+          <div class="label">草稿</div>
+        </div>
+        <div class="stat-card">
+          <div class="number news-stat-info" id="news-stat-pinned">0</div>
+          <div class="label">置顶推荐</div>
+        </div>
+      </div>
 
       <div class="news-toolbar">
+        <input type="text" id="news-search-input" class="news-search-input" placeholder="搜索标题或 Slug..." aria-label="搜索动态">
         <label>分类：
           <select id="category-filter">
-            <option value="">全部</option>
+            <option value="">全部分类</option>
             <option value="产品更新">产品更新</option>
             <option value="公司新闻">公司新闻</option>
             <option value="安全公告">安全公告</option>
           </select>
         </label>
-        <button class="admin-btn-primary" onclick="createNewNews()">+ 新建动态</button>
-        <a id="view-public-link" href="/news.html" target="_blank" style="margin-left: auto; color: var(--admin-primary, #0969da); text-decoration: none;">查看公开动态页 →</a>
+        <label>状态：
+          <select id="status-filter">
+            <option value="">全部状态</option>
+            <option value="published">已发布</option>
+            <option value="draft">草稿</option>
+          </select>
+        </label>
+        <span id="news-filter-count" class="news-toolbar-count"></span>
       </div>
 
       <div class="news-list" id="news-list">
-        <div style="padding: 20px; text-align: center; color: var(--admin-text-muted, #666);">加载中...</div>
+        <div class="loading-state">加载中...</div>
       </div>
 
-      <div class="news-editor-panel" id="editor-panel" style="display: none">
-        <h2 id="editor-title" style="margin-top: 0">新建动态</h2>
+      <div class="news-editor-panel" id="editor-panel" hidden>
+        <div class="editor-panel-header">
+          <h2 id="editor-title">新建动态</h2>
+          <span id="editor-char-count" class="field-hint">0 字</span>
+        </div>
         <div class="editor-field">
-          <label>标题</label>
+          <label for="news-title">标题</label>
           <input type="text" id="news-title" placeholder="如：v2.5.0 正式发布">
         </div>
         <div class="editor-field">
-          <label>Slug（URL 段，小写字母/数字/连字符）</label>
-          <input type="text" id="news-slug" placeholder="如：v2-5-0-release">
+          <label for="news-slug">Slug（URL 段，小写字母/数字/连字符）</label>
+          <div class="slug-input-group">
+            <input type="text" id="news-slug" placeholder="如：v2-5-0-release">
+            <button type="button" class="btn btn-secondary" id="btn-generate-slug">自动生成</button>
+          </div>
         </div>
         <div class="editor-row">
           <div class="editor-field">
-            <label>分类</label>
+            <label for="news-category">分类</label>
             <select id="news-category">
               <option value="">（无）</option>
               <option value="产品更新">产品更新</option>
@@ -86,46 +151,43 @@
             </select>
           </div>
           <div class="editor-field">
-            <label>排序（数字小靠前）</label>
+            <label for="news-sort-order">排序（数字小靠前）</label>
             <input type="number" id="news-sort-order" value="0">
           </div>
         </div>
         <div class="editor-field">
-          <label>摘要（选填，列表展示）</label>
+          <label for="news-excerpt">摘要（选填，列表展示）</label>
           <textarea id="news-excerpt" rows="2" placeholder="简短描述动态内容"></textarea>
         </div>
         <div class="editor-field">
-          <label>封面图（选填）</label>
+          <label for="news-cover-file">封面图（选填）</label>
           <div class="cover-upload">
             <div class="cover-preview" id="cover-preview"></div>
             <div class="cover-actions">
-              <input type="file" id="news-cover-file" accept="image/jpeg,image/png,image/gif,image/webp,image/svg+xml" style="display:none">
-              <button type="button" class="admin-btn-secondary" onclick="document.getElementById('news-cover-file').click()">选择图片</button>
-              <button type="button" class="admin-btn-secondary" id="cover-clear-btn" onclick="clearCover()" style="display:none">清除</button>
-              <span id="cover-status" style="color: #666; font-size: 12px"></span>
+              <input type="file" id="news-cover-file" accept="image/jpeg,image/png,image/gif,image/webp,image/svg+xml" hidden>
+              <button type="button" class="btn btn-secondary" id="btn-pick-cover">选择图片</button>
+              <button type="button" class="btn btn-secondary" id="cover-clear-btn" hidden>清除</button>
+              <span id="cover-status" class="field-hint"></span>
             </div>
             <input type="hidden" id="news-cover-image">
           </div>
         </div>
         <div class="editor-field">
-          <label><input type="checkbox" id="news-is-pinned"> 置顶</label>
+          <label for="news-is-pinned"><input type="checkbox" id="news-is-pinned"> 置顶</label>
         </div>
         <div class="editor-field">
           <label>正文</label>
           <div id="news-editor-container"></div>
-          <div style="margin-top: 10px; display: flex; gap: 8px; align-items: center;">
-            <button type="button" class="admin-btn-secondary" id="ai-optimize-news-btn"
-                    style="background:#10b981;color:#fff;border-color:#10b981;">
-              AI 优化正文
-            </button>
-            <span style="color:#666;font-size:12px;">按所选分类（产品更新 / 公司新闻 / 安全公告）使用对应维度提示词</span>
+          <div class="ai-hint-row">
+            <button type="button" class="btn btn-success" id="ai-optimize-news-btn">AI 优化正文</button>
+            <span class="field-hint">按所选分类（产品更新 / 公司新闻 / 安全公告）使用对应维度提示词</span>
           </div>
         </div>
-        <div style="display: flex; gap: 10px; margin-top: 16px;">
-          <button class="admin-btn-primary" onclick="saveNews('draft')">保存草稿</button>
-          <button class="admin-btn-secondary" onclick="saveNews('published')">发布</button>
-          <button class="admin-btn-secondary" onclick="cancelEdit()" style="margin-left: auto">取消</button>
-          <button class="admin-btn-secondary" id="delete-btn" onclick="deleteCurrentNews()" style="display: none; background: #fef2f2; color: #b91c1c; border-color: #b91c1c;">删除</button>
+        <div class="editor-actions">
+          <button type="button" class="btn btn-primary" id="btn-save-draft">保存草稿</button>
+          <button type="button" class="btn btn-secondary" id="btn-publish-now">发布</button>
+          <button type="button" class="btn btn-secondary spacer" id="btn-cancel-edit">取消</button>
+          <button type="button" class="btn btn-danger" id="delete-btn" hidden>删除</button>
         </div>
       </div>
     </main>
@@ -134,10 +196,27 @@
   <script>
     let currentNewsId = null;
     let quill = null;
+    let allNewsCache = [];
 
     /** 转义统一走 SafeHtml（public/js/safe-html.js），避免各页面各抄一份。 */
     function escapeHtml(s) {
       return SafeHtml.escapeHtml(s);
+    }
+
+    /** 列表容器的三种状态：加载中 / 空 / 错误（带重试）。 */
+    function setListHtml(html) {
+      document.getElementById('news-list').innerHTML = html;
+    }
+
+    function renderLoadingState() {
+      setListHtml('<div class="loading-state">加载中...</div>');
+    }
+
+    function renderErrorState(message) {
+      setListHtml(
+        '<div class="empty-state error">动态列表加载失败：' + escapeHtml(message || '未知错误') +
+        '<div class="news-list-actions"><button type="button" class="btn btn-secondary btn-sm" data-action="reload">重试</button></div></div>'
+      );
     }
 
     function ensureQuillLoaded(cb) {
@@ -145,44 +224,138 @@
       const wait = setInterval(() => {
         if (typeof Quill !== 'undefined') { clearInterval(wait); cb(); }
       }, 50);
-      setTimeout(() => { clearInterval(wait); if (typeof Quill === 'undefined') alert('Quill 编辑器加载失败'); }, 5000);
+      setTimeout(() => {
+        clearInterval(wait);
+        if (typeof Quill === 'undefined') AdminCore.toast('编辑器加载失败，请刷新页面后重试', 'error');
+      }, 5000);
     }
 
     async function loadNews() {
+      renderLoadingState();
+      try {
+        const data = await AdminCore.api('/api/admin/news');
+        allNewsCache = Array.isArray(data) ? data : ((data && data.news) || []);
+        updateNewsStats();
+        renderNewsList();
+      } catch (err) {
+        console.error('加载动态列表失败:', err);
+        if (err && err.isAuthError) return;   // 401 已跳转登录页
+        renderErrorState(err && err.message);
+      }
+    }
+
+    function updateNewsStats() {
+      const total = allNewsCache.length;
+      const published = allNewsCache.filter(n => n.status === 'published').length;
+      const draft = allNewsCache.filter(n => n.status !== 'published').length;
+      const pinned = allNewsCache.filter(n => n.is_pinned === 1 || n.is_pinned === true).length;
+      document.getElementById('news-stat-total').textContent = total;
+      document.getElementById('news-stat-published').textContent = published;
+      document.getElementById('news-stat-draft').textContent = draft;
+      document.getElementById('news-stat-pinned').textContent = pinned;
+    }
+
+    function renderNewsList() {
       const cat = document.getElementById('category-filter').value;
-      let url = '/api/admin/news';
-      const res = await fetch(url, { credentials: 'include' });
-      if (!res.ok) { document.getElementById('news-list').innerHTML = '<div style="padding: 20px; text-align: center; color: #b91c1c;">加载失败</div>'; return; }
-      const all = await res.json();
-      const filtered = cat ? all.filter(n => n.category === cat) : all;
+      const status = document.getElementById('status-filter').value;
+      const kw = (document.getElementById('news-search-input').value || '').trim().toLowerCase();
+
+      const filtered = allNewsCache.filter(n => {
+        if (cat && n.category !== cat) return false;
+        if (status && n.status !== status) return false;
+        if (kw) {
+          const t = String(n.title || '').toLowerCase();
+          const s = String(n.slug || '').toLowerCase();
+          if (!t.includes(kw) && !s.includes(kw)) return false;
+        }
+        return true;
+      });
+
       // 置顶优先，同置顶内按 sort_order 升序
       filtered.sort((a, b) => {
         const ap = a.is_pinned ? 1 : 0, bp = b.is_pinned ? 1 : 0;
         if (ap !== bp) return bp - ap;
         return (a.sort_order || 0) - (b.sort_order || 0);
       });
-      const list = document.getElementById('news-list');
+
+      const countEl = document.getElementById('news-filter-count');
+      if (countEl) countEl.textContent = '共 ' + filtered.length + ' 条';
+
       if (filtered.length === 0) {
-        list.innerHTML = '<div style="padding: 20px; text-align: center; color: #666;">暂无动态</div>';
+        setListHtml('<div class="empty-state">暂无匹配动态</div>');
         return;
       }
-      list.innerHTML = filtered.map(n => `
-        <div class="news-list-item">
-          ${n.is_pinned ? '<span class="news-pinned">📌</span>' : '<span style="width: 24px"></span>'}
-          <div class="news-title-text">
-            ${escapeHtml(n.title)}
-            <span style="color: #666; font-weight: 400; font-size: 12px;">/${escapeHtml(n.slug)}</span>
-            ${n.category ? `<span style="background: #e0e7ff; color: #3730a3; padding: 2px 8px; border-radius: 8px; font-size: 11px; margin-left: 8px;">${escapeHtml(n.category)}</span>` : ''}
-          </div>
-          <span class="news-status-${n.status}" style="padding: 2px 10px; border-radius: 12px; font-size: 12px;">${n.status === 'published' ? '已发布' : '草稿'}</span>
-          <span style="color: #666; font-size: 12px;">👁 ${n.view_count || 0}</span>
-          <button class="admin-btn-secondary" onclick="editNews(${n.id})">编辑</button>
-          ${n.status === 'published' ? `<button class="admin-btn-secondary" onclick="togglePublish(${n.id}, 'unpublish')">撤稿</button>` : `<button class="admin-btn-primary" onclick="togglePublish(${n.id}, 'publish')">发布</button>`}
-        </div>
-      `).join('');
+
+      setListHtml(filtered.map(n => {
+        const safeCover = SafeHtml.safeImageUrl(n.cover_image);
+        const thumbHtml = safeCover
+          ? '<img class="news-thumb" src="' + escapeHtml(safeCover) + '" alt="封面" loading="lazy">'
+          : '<div class="news-thumb-placeholder">动态</div>';
+        const isEditing = currentNewsId && Number(currentNewsId) === Number(n.id);
+        const dateStr = (n.published_at || n.updated_at || n.created_at || '').toString().slice(0, 10);
+        const isPublished = n.status === 'published';
+        const idAttr = escapeHtml(n.id);
+
+        return (
+          '<div class="news-list-item ' + (isEditing ? 'is-editing' : '') + '">' +
+            thumbHtml +
+            '<div class="news-item-main">' +
+              '<div class="news-title-text">' +
+                (n.is_pinned ? '<span class="news-pinned" title="置顶">📌</span>' : '') +
+                '<span>' + escapeHtml(n.title) + '</span>' +
+                (n.category ? '<span class="badge badge-purple">' + escapeHtml(n.category) + '</span>' : '') +
+                '<span class="badge ' + (isPublished ? 'badge-success' : 'badge-warning') + '">' +
+                  (isPublished ? '已发布' : '草稿') +
+                '</span>' +
+              '</div>' +
+              '<div class="news-meta-row">' +
+                '<span>/' + escapeHtml(n.slug) + '</span>' +
+                (dateStr ? '<span>· ' + escapeHtml(dateStr) + '</span>' : '') +
+                '<span>· 👁 ' + escapeHtml(n.view_count || 0) + ' 阅读</span>' +
+              '</div>' +
+            '</div>' +
+            '<div class="news-item-actions">' +
+              (isPublished
+                ? '<a class="btn btn-secondary btn-sm" href="/news.html?slug=' + escapeHtml(encodeURIComponent(n.slug || '')) + '" target="_blank" rel="noopener">预览</a>'
+                : '') +
+              '<button type="button" class="btn btn-secondary btn-sm" data-action="edit" data-id="' + idAttr + '">编辑</button>' +
+              (isPublished
+                ? '<button type="button" class="btn btn-secondary btn-sm" data-action="toggle-publish" data-publish="unpublish" data-id="' + idAttr + '">撤稿</button>'
+                : '<button type="button" class="btn btn-primary btn-sm" data-action="toggle-publish" data-publish="publish" data-id="' + idAttr + '">发布</button>') +
+            '</div>' +
+          '</div>'
+        );
+      }).join(''));
     }
 
-    document.getElementById('category-filter').onchange = loadNews;
+    function generateNewsSlug() {
+      const title = (document.getElementById('news-title').value || '').trim();
+      const ascii = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+      const stamp = new Date().toISOString().slice(0, 10);
+      document.getElementById('news-slug').value = ascii ? (ascii + '-' + stamp) : ('news-' + Date.now().toString(36));
+    }
+
+    document.getElementById('category-filter').addEventListener('change', renderNewsList);
+    document.getElementById('status-filter').addEventListener('change', renderNewsList);
+    document.getElementById('news-search-input').addEventListener('input', renderNewsList);
+
+    // 列表按钮统一走事件委托：renderNewsList 只拼 data-* 属性，不拼 onclick。
+    document.getElementById('news-list').addEventListener('click', function(e) {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      const action = btn.dataset.action;
+      if (action === 'reload') {
+        loadNews();
+        return;
+      }
+      if (action === 'edit') {
+        editNews(btn.dataset.id);
+        return;
+      }
+      if (action === 'toggle-publish') {
+        togglePublish(btn.dataset.id, btn.dataset.publish, btn);
+      }
+    });
 
     function renderCoverPreview(url) {
       const preview = document.getElementById('cover-preview');
@@ -193,11 +366,11 @@
       // safeImageUrl 同时挡掉协议相对地址（//evil.tld）与路径穿越（..）。
       const safeUrl = SafeHtml.safeImageUrl(url);
       if (safeUrl) {
-        preview.innerHTML = '<img src="' + safeUrl + '" alt="封面预览">';
-        clearBtn.style.display = 'inline-block';
+        preview.innerHTML = '<img src="' + escapeHtml(safeUrl) + '" alt="封面预览">';
+        clearBtn.hidden = false;
       } else {
         preview.innerHTML = '';
-        clearBtn.style.display = 'none';
+        clearBtn.hidden = true;
       }
     }
 
@@ -210,22 +383,24 @@
     document.getElementById('news-cover-file').addEventListener('change', async (e) => {
       const file = e.target.files[0];
       if (!file) return;
-      if (file.size > 5 * 1024 * 1024) { alert('图片大小超过 5MB'); e.target.value = ''; return; }
+      if (file.size > 5 * 1024 * 1024) {
+        AdminCore.toast('图片大小超过 5MB', 'error');
+        e.target.value = '';
+        return;
+      }
       const status = document.getElementById('cover-status');
       status.textContent = '上传中...';
       const fd = new FormData();
       fd.append('file', file);
       try {
-        const r = await fetch('/api/upload-doc-image', { method: 'POST', body: fd, credentials: 'include' });
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        const j = await r.json();
+        const j = await AdminCore.api('/api/upload-doc-image', { method: 'POST', body: fd });
         document.getElementById('news-cover-image').value = j.location;
         renderCoverPreview(j.location);
         status.textContent = '';
       } catch (err) {
+        console.error('封面图上传失败:', err);
         status.textContent = '上传失败';
-        console.error(err);
-        alert('封面图上传失败');
+        AdminCore.toast('封面图上传失败：' + ((err && err.message) || '未知错误'), 'error');
       }
     });
 
@@ -241,29 +416,37 @@
       document.getElementById('news-cover-file').value = '';
       document.getElementById('news-is-pinned').checked = false;
       document.getElementById('news-sort-order').value = '0';
-      document.getElementById('delete-btn').style.display = 'none';
-      document.getElementById('editor-panel').style.display = 'block';
+      document.getElementById('delete-btn').hidden = true;
+      document.getElementById('editor-panel').hidden = false;
+      renderNewsList();
       initEditor('');
+      document.getElementById('editor-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
     async function editNews(id) {
-      const res = await fetch('/api/admin/news/' + id, { credentials: 'include' });
-      if (!res.ok) { alert('加载动态失败'); return; }
-      const n = await res.json();
-      currentNewsId = id;
-      document.getElementById('editor-title').textContent = '编辑动态';
-      document.getElementById('news-title').value = n.title || '';
-      document.getElementById('news-slug').value = n.slug || '';
-      document.getElementById('news-category').value = n.category || '';
-      document.getElementById('news-excerpt').value = n.excerpt || '';
-      document.getElementById('news-cover-image').value = n.cover_image || '';
-      renderCoverPreview(n.cover_image || '');
-      document.getElementById('news-cover-file').value = '';
-      document.getElementById('news-is-pinned').checked = n.is_pinned === 1 || n.is_pinned === true;
-      document.getElementById('news-sort-order').value = n.sort_order || 0;
-      document.getElementById('delete-btn').style.display = 'inline-block';
-      document.getElementById('editor-panel').style.display = 'block';
-      initEditor(n.content_html || '');
+      try {
+        const n = await AdminCore.api('/api/admin/news/' + encodeURIComponent(id));
+        currentNewsId = n.id;
+        document.getElementById('editor-title').textContent = '编辑动态';
+        document.getElementById('news-title').value = n.title || '';
+        document.getElementById('news-slug').value = n.slug || '';
+        document.getElementById('news-category').value = n.category || '';
+        document.getElementById('news-excerpt').value = n.excerpt || '';
+        document.getElementById('news-cover-image').value = n.cover_image || '';
+        renderCoverPreview(n.cover_image || '');
+        document.getElementById('news-cover-file').value = '';
+        document.getElementById('news-is-pinned').checked = n.is_pinned === 1 || n.is_pinned === true;
+        document.getElementById('news-sort-order').value = n.sort_order || 0;
+        document.getElementById('delete-btn').hidden = false;
+        document.getElementById('editor-panel').hidden = false;
+        renderNewsList();
+        initEditor(n.content_html || '');
+        document.getElementById('editor-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } catch (err) {
+        console.error('加载动态失败:', err);
+        if (err && err.isAuthError) return;
+        AdminCore.toast('加载动态失败：' + ((err && err.message) || '未知错误'), 'error');
+      }
     }
 
     function initEditor(initialContent) {
@@ -291,18 +474,19 @@
                     input.onchange = async () => {
                       const file = input.files[0];
                       if (!file) return;
-                      if (file.size > 5 * 1024 * 1024) { alert('图片大小超过 5MB'); return; }
+                      if (file.size > 5 * 1024 * 1024) {
+                        AdminCore.toast('图片大小超过 5MB', 'error');
+                        return;
+                      }
                       const fd = new FormData();
                       fd.append('file', file);
                       try {
-                        const r = await fetch('/api/upload-doc-image', { method: 'POST', body: fd, credentials: 'include' });
-                        if (!r.ok) throw new Error('Upload failed: ' + r.status);
-                        const j = await r.json();
+                        const j = await AdminCore.api('/api/upload-doc-image', { method: 'POST', body: fd });
                         const range = quill.getSelection(true);
                         quill.insertEmbed(range.index, 'image', j.location, 'user');
                       } catch (err) {
-                        console.error(err);
-                        alert('图片上传失败');
+                        console.error('图片上传失败:', err);
+                        AdminCore.toast('图片上传失败：' + ((err && err.message) || '未知错误'), 'error');
                       }
                     };
                   }
@@ -313,11 +497,23 @@
         }
         quill.setText('');
         if (initialContent) {
-          quill.clipboard.dangerouslyPasteHTML(initialContent, 'silent');
+          // dangerouslyPasteHTML 不做任何净化，直接把 HTML 塞进编辑器 → 打开就可能执行脚本。
+          // 正文可以由 MCP / db-import 写进库，不限于管理员手输，落地前必须过净化器
+          // （没有 DOMPurify 时 sanitizeHtml 退化成转义后的纯文本，绝不原样插入）。
+          quill.clipboard.dangerouslyPasteHTML(SafeHtml.sanitizeHtml(initialContent), 'silent');
         }
+        const updateCharCount = () => {
+          const countEl = document.getElementById('editor-char-count');
+          if (countEl) {
+            const len = quill.getText().trim().length;
+            countEl.textContent = len + ' 字';
+          }
+        };
+        updateCharCount();
         // Quill 1.x 编辑器不自动滚动外层页面，长文底部打字时光标会跑出视口。
         // 监听 text-change，若光标超出视口则滚动页面。
         quill.on('text-change', function(_delta, _oldDelta, source) {
+          updateCharCount();
           if (source !== 'user') return;
           const range = quill.getSelection();
           if (!range) return;
@@ -339,48 +535,41 @@
 
     // === AI 优化正文（按 News 分类维度） ===
     document.getElementById('ai-optimize-news-btn').addEventListener('click', async function() {
-      if (!quill) { Toast.warn('编辑器尚未就绪，请稍候'); return; }
+      if (!quill) { AdminCore.toast('编辑器尚未就绪，请稍候', 'warn'); return; }
       const category = document.getElementById('news-category').value;
       if (!category) {
-        Toast.warn('请先选择动态分类，AI 才能按分类维度优化');
+        AdminCore.toast('请先选择动态分类，AI 才能按分类维度优化', 'warn');
         document.getElementById('news-category').focus();
         return;
       }
       const title = document.getElementById('news-title').value.trim();
       const html = quill.root.innerHTML;
       const text = quill.getText();
-      if (!text.trim()) { Toast.warn('请先输入正文内容'); return; }
-      const btn = document.getElementById('ai-optimize-news-btn');
-      btn.disabled = true;
-      const oldText = btn.textContent;
-      btn.textContent = 'AI 优化中…';
-      try {
-        const response = await fetch('/api/ai/generate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify({ text: html, type: 'news_content', category, title })
-        });
-        const data = await response.json();
-        if (data.success) {
-          // 记录光标位置，覆盖后恢复到文末
-          const len = quill.getLength();
-          quill.clipboard.dangerouslyPasteHTML(data.text, 'silent');
-          quill.setSelection(Math.min(len, quill.getLength() - 1), 0);
-          Toast.success('AI 优化成功（按 ' + category + ' 维度）');
-        } else {
-          Toast.error(data.error || 'AI 生成失败');
+      if (!text.trim()) { AdminCore.toast('请先输入正文内容', 'warn'); return; }
+      const btn = this;
+      await AdminCore.withBusy(btn, async () => {
+        try {
+          const data = await AdminCore.api('/api/ai/generate', {
+            method: 'POST',
+            body: { text: html, type: 'news_content', category, title }
+          });
+          if (data && data.success) {
+            // AI 输出同样是「外部内容」：落地前过净化器，避免模型输出里带脚本。
+            const len = quill.getLength();
+            quill.clipboard.dangerouslyPasteHTML(SafeHtml.sanitizeHtml(data.text), 'silent');
+            quill.setSelection(Math.min(len, quill.getLength() - 1), 0);
+            AdminCore.toast('AI 优化成功（按 ' + category + ' 维度）', 'success');
+          } else {
+            AdminCore.toast((data && data.error) || 'AI 生成失败', 'error');
+          }
+        } catch (err) {
+          console.error('AI error:', err);
+          AdminCore.toast('AI 生成失败：' + ((err && err.message) || '网络错误'), 'error');
         }
-      } catch (err) {
-        console.error('AI error:', err);
-        Toast.error('AI 生成失败：网络错误');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = oldText;
-      }
+      }, 'AI 优化中…');
     });
 
-    async function saveNews(intent) {
+    async function saveNews(intent, button) {
       const title = document.getElementById('news-title').value.trim();
       const slug = document.getElementById('news-slug').value.trim();
       const category = document.getElementById('news-category').value;
@@ -389,93 +578,94 @@
       const is_pinned = document.getElementById('news-is-pinned').checked;
       const sort_order = parseInt(document.getElementById('news-sort-order').value, 10) || 0;
       const content_html = quill ? quill.root.innerHTML : '';
-      if (!title || !slug) { alert('标题和 slug 必填'); return; }
-      if (!/^[a-z0-9-]+$/.test(slug)) { alert('slug 仅允许小写字母、数字、连字符'); return; }
+      if (!title || !slug) { AdminCore.toast('标题和 slug 必填', 'error'); return; }
+      if (!/^[a-z0-9-]+$/.test(slug)) { AdminCore.toast('slug 仅允许小写字母、数字、连字符', 'error'); return; }
       const payload = { title, slug, excerpt, content_html, cover_image, category, is_pinned, sort_order };
-      try {
-        let newsId = currentNewsId;
-        if (newsId) {
-          const r = await fetch('/api/admin/news/' + newsId, {
-            method: 'PUT', credentials: 'include',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-          });
-          if (!r.ok) { const j = await r.json(); alert(j.error || '更新失败'); return; }
-        } else {
-          const r = await fetch('/api/admin/news', {
-            method: 'POST', credentials: 'include',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-          });
-          const j = await r.json();
-          if (!r.ok) { alert(j.error || '创建失败'); return; }
-          newsId = j.id;
-          currentNewsId = newsId;
+
+      await AdminCore.withBusy(button, async () => {
+        try {
+          let newsId = currentNewsId;
+          if (newsId) {
+            await AdminCore.api('/api/admin/news/' + encodeURIComponent(newsId), {
+              method: 'PUT',
+              body: payload
+            });
+          } else {
+            const created = await AdminCore.api('/api/admin/news', {
+              method: 'POST',
+              body: payload
+            });
+            newsId = created && created.id;
+            currentNewsId = newsId;
+          }
+          if (intent === 'published' && newsId) {
+            await AdminCore.api('/api/admin/news/' + encodeURIComponent(newsId) + '/publish', { method: 'POST' });
+          }
+          AdminCore.toast(intent === 'published' ? '动态已发布' : '草稿已保存', 'success');
+          cancelEdit();
+          loadNews();
+        } catch (err) {
+          console.error('保存动态失败:', err);
+          if (err && err.isAuthError) return;
+          AdminCore.toast('保存失败：' + ((err && err.message) || '未知错误'), 'error');
         }
-        if (intent === 'published') {
-          await fetch('/api/admin/news/' + newsId + '/publish', { method: 'POST', credentials: 'include' });
-        }
-        cancelEdit();
-        loadNews();
-      } catch (e) {
-        console.error(e);
-        alert('保存失败：' + e.message);
-      }
+      }, '保存中...');
     }
 
-    async function togglePublish(id, action) {
-      try {
-        await fetch('/api/admin/news/' + id + '/' + action, { method: 'POST', credentials: 'include' });
-        loadNews();
-      } catch (e) { console.error(e); alert('操作失败'); }
+    async function togglePublish(id, action, button) {
+      await AdminCore.withBusy(button, async () => {
+        try {
+          await AdminCore.api('/api/admin/news/' + encodeURIComponent(id) + '/' + action, { method: 'POST' });
+          AdminCore.toast(action === 'publish' ? '已发布' : '已撤稿', 'success');
+          loadNews();
+        } catch (err) {
+          console.error('操作失败:', err);
+          if (err && err.isAuthError) return;
+          AdminCore.toast('操作失败：' + ((err && err.message) || '未知错误'), 'error');
+        }
+      }, '处理中...');
     }
 
     async function deleteCurrentNews() {
       if (!currentNewsId) return;
       if (!confirm('确定删除？此操作不可恢复。')) return;
-      try {
-        await fetch('/api/admin/news/' + currentNewsId, { method: 'DELETE', credentials: 'include' });
-        cancelEdit();
-        loadNews();
-      } catch (e) { console.error(e); alert('删除失败'); }
+      const button = document.getElementById('delete-btn');
+      await AdminCore.withBusy(button, async () => {
+        try {
+          await AdminCore.api('/api/admin/news/' + encodeURIComponent(currentNewsId), { method: 'DELETE' });
+          AdminCore.toast('动态已删除', 'success');
+          cancelEdit();
+          loadNews();
+        } catch (err) {
+          console.error('删除失败:', err);
+          if (err && err.isAuthError) return;
+          AdminCore.toast('删除失败：' + ((err && err.message) || '未知错误'), 'error');
+        }
+      }, '删除中...');
     }
 
     function cancelEdit() {
-      document.getElementById('editor-panel').style.display = 'none';
+      document.getElementById('editor-panel').hidden = true;
       if (quill) quill.setText('');
       currentNewsId = null;
     }
 
-    async function loadSettings() {
-      try {
-        const response = await fetch('/api/settings', { credentials: 'include' });
-        if (!response.ok) {
-          if (response.status === 401) { window.location.href = '/login'; return; }
-        }
-        const settings = await response.json();
-        if (settings.companyName) {
-          document.getElementById('header-logo-text').textContent = ' ' + settings.companyName + ' 管理后台';
-          document.title = settings.companyName + ' - 动态管理';
-        }
-        // Logo 地址先过白名单再转义 —— 管理员可控的字段不能直接拼进 HTML。
-        const logoUrl = SafeHtml.escapeHtml(SafeHtml.safeImageUrl(settings.logo));
-        if (logoUrl) {
-          document.getElementById('header-logo-icon').outerHTML =
-            '<img src="' + logoUrl + '?t=' + Date.now() + '" alt="Logo" id="header-logo-icon" style="height:40px;width:auto;">';
-        }
-        if (settings.siteTheme) {
-          document.documentElement.setAttribute('data-theme', settings.siteTheme);
-        }
-      } catch (error) {
-        console.error('Error loading settings:', error);
-      }
-    }
+    // === 事件绑定（全部用 addEventListener，不拼 onclick） ===
+    document.getElementById('btn-create-news').addEventListener('click', createNewNews);
+    document.getElementById('btn-generate-slug').addEventListener('click', generateNewsSlug);
+    document.getElementById('btn-pick-cover').addEventListener('click', function() {
+      document.getElementById('news-cover-file').click();
+    });
+    document.getElementById('cover-clear-btn').addEventListener('click', clearCover);
+    document.getElementById('btn-save-draft').addEventListener('click', function() { saveNews('draft', this); });
+    document.getElementById('btn-publish-now').addEventListener('click', function() { saveNews('published', this); });
+    document.getElementById('btn-cancel-edit').addEventListener('click', cancelEdit);
+    document.getElementById('delete-btn').addEventListener('click', deleteCurrentNews);
 
-    loadSettings();
     loadNews();
   </script>
-  <script src="/js/lucide-icons.js"></script>
-  <script src="/js/toast.js" defer></script>
-  <script src="/js/admin-sidebar.js?v=20260622-2300" defer></script>
+  <script src="/js/lucide-icons.js?v=20261222c"></script>
+  <script src="/js/toast.js?v=20261222c" defer></script>
+  <script src="/js/admin-sidebar.js?v=20261222c" defer></script>
 </body>
 </html>

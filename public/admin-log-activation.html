@@ -7,155 +7,356 @@
   <link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/themes/theme-variables.css">
-  <link rel="stylesheet" href="/css/pages/admin.css?v=20260623-1503">
-  <link rel="stylesheet" href="/css/admin-theme.css?v=20260623-1503">
-  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20260622-1700">
+  <link rel="stylesheet" href="/css/pages/admin.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-theme.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20261222b">
   <!-- 安全渲染工具：转义 / 地址白名单的唯一事实来源（public/js/safe-html.js） -->
-  <script src="/js/safe-html.js?v=1"></script>
+  <script src="/js/safe-html.js?v=20261222c"></script>
+  <script src="/js/toast.js?v=20261222c"></script>
+  <script src="/js/admin-core.js?v=20261222c"></script>
 </head>
 <body>
   <div class="admin-layout">
     <main class="admin-main">
-    <div class="admin-header">
-      <h1>激活日志</h1>
-      <div class="admin-actions">
-        <a href="/admin-overview" class="btn btn-outline btn-small">返回概览</a>
+      <div class="page-header">
+        <div>
+          <h1>激活日志</h1>
+          <p class="page-desc">软件激活与续期结果。激活码默认掩码显示，需要时再点「显示」展开。</p>
+        </div>
+        <div class="admin-actions">
+          <button type="button" class="btn btn-secondary btn-small" id="btn-refresh">刷新</button>
+          <a href="/admin" class="btn btn-outline btn-small">返回概览</a>
+        </div>
       </div>
-    </div>
 
-    <div class="form-card">
-      <table class="log-table">
-        <thead>
-          <tr>
-            <th>ID</th>
-            <th>MAC地址</th>
-            <th>软件名称</th>
-            <th>激活码</th>
-            <th>状态</th>
-            <th>IP</th>
-            <th>时间</th>
-          </tr>
-        </thead>
-        <tbody id="logs-table">
-          <tr><td colspan="7" style="text-align: center; padding: 40px;">加载中...</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </main></div>
+      <div class="form-card">
+        <div class="card-header">
+          <h2>激活记录</h2>
+          <span class="page-info" id="log-summary">共 0 条</span>
+        </div>
+
+        <div class="form-row">
+          <div class="field">
+            <label for="log-keyword">关键词</label>
+            <input type="search" id="log-keyword" placeholder="按 MAC、软件名或 IP 搜索" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="log-status">状态</label>
+            <select id="log-status">
+              <option value="">全部状态</option>
+              <option value="SUCCESS">成功（SUCCESS）</option>
+              <option value="RENEWAL">续期（RENEWAL）</option>
+              <option value="FAILED">失败（FAILED）</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-container">
+          <table class="log-table">
+            <thead>
+              <tr>
+                <th scope="col">ID</th>
+                <th scope="col">MAC地址</th>
+                <th scope="col">软件名称</th>
+                <th scope="col">激活码</th>
+                <th scope="col">状态</th>
+                <th scope="col">IP</th>
+                <th scope="col">时间</th>
+              </tr>
+            </thead>
+            <tbody id="logs-table">
+              <tr><td colspan="7" class="loading-state">加载中…</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="pagination">
+          <button type="button" id="log-prev">上一页</button>
+          <span class="page-info" id="log-page-info">第 1 / 1 页</span>
+          <button type="button" id="log-next">下一页</button>
+        </div>
+      </div>
+    </main>
+  </div>
 
   <script>
-    /**
-     * HTML 转义 —— 统一走 SafeHtml（public/js/safe-html.js），那里是唯一事实来源。
-     *
-     * 原实现（div.textContent → innerHTML）只转义 & < >、**不转义引号**，
-     * 放在属性上下文里形同虚设；`if (!text) return ''` 还会把数字 0 变成空串。
-     */
-    function escapeHtml(text) {
-      return SafeHtml.escapeHtml(text);
-    }
+    (function () {
+      'use strict';
 
-    async function loadSettings() {
-      try {
-        const response = await fetch('/api/settings', { credentials: 'include' });
-        const settings = await response.json();
+      var ENDPOINT = '/api/logs/activation';
+      var PAGE_SIZE = 50;
+      var COLSPAN = 7;
 
-        if (settings.companyName) {
-          document.getElementById('header-logo-text').textContent = ' ' + settings.companyName + ' 管理后台';
-        }
+      var state = {
+        offset: 0,
+        limit: PAGE_SIZE,
+        rows: [],
+        total: null,       // 后端给出的总条数（null = 后端未提供总数）
+        serverPaged: false,// 后端是否已经按 limit/offset 分好页
+        loading: false     // 请求进行中（防止连点翻页）
+      };
 
-        // Logo 地址先过白名单再转义 —— 管理员可控的字段不能直接拼进 HTML。
-        const logoUrl = SafeHtml.escapeHtml(SafeHtml.safeImageUrl(settings.logo));
-        if (logoUrl) {
-          document.getElementById('header-logo-icon').outerHTML =
-            '<img src="' + logoUrl + '?t=' + Date.now() + '" alt="Logo" id="header-logo-icon" style="height:40px;width:auto;">';
-        }
+      // 当前页的行（用于「显示激活码」时取回完整激活码 —— 不写进 DOM 属性）
+      var currentPageRows = [];
+      var filterTimer = null;
 
-        // 应用主题
-        if (settings.siteTheme) {
-          document.documentElement.setAttribute('data-theme', settings.siteTheme);
-        }
-      } catch (error) {
-        console.error('Error loading settings:', error);
+      /**
+       * HTML 转义 —— 统一走 SafeHtml（public/js/safe-html.js），那里是唯一事实来源。
+       */
+      function escapeHtml(text) {
+        return SafeHtml.escapeHtml(text);
       }
-    }
 
-    async function loadLogs() {
-      try {
-        const response = await fetch('/api/logs/activation', { credentials: 'include' });
-        if (!response.ok) {
-          if (response.status === 401) {
-            window.location.href = '/login';
-            return;
-          }
-          throw new Error('请求失败: ' + response.status);
+      /**
+       * 时间渲染统一入口：非法值渲染成「—」，绝不出现 Invalid Date。
+       */
+      function formatTime(value) {
+        if (!value) return '—';
+        var date = new Date(value);
+        if (isNaN(date.getTime())) return '—';
+        var pad = function (n) { return String(n).padStart(2, '0'); };
+        return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) +
+          ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes()) + ':' + pad(date.getSeconds());
+      }
+
+      function statusBadge(status) {
+        var text = String(status || '').trim();
+        if (!text) return '<span class="badge badge-neutral">未知</span>';
+        var upper = text.toUpperCase();
+        if (upper.indexOf('RENEWAL') === 0) {
+          return '<span class="badge status renewal">' + escapeHtml(text) + '</span>';
         }
-        const logs = await response.json();
+        if (upper.indexOf('SUCCESS') === 0) {
+          return '<span class="badge badge-success">' + escapeHtml(text) + '</span>';
+        }
+        if (upper.indexOf('FAIL') === 0) {
+          return '<span class="badge badge-danger">' + escapeHtml(text) + '</span>';
+        }
+        return '<span class="badge badge-neutral">' + escapeHtml(text) + '</span>';
+      }
 
-        const tbody = document.getElementById('logs-table');
+      /**
+       * 激活码掩码。
+       *
+       * 旧实现把**完整激活码**写进了 title="..."，鼠标一悬停就整码泄露 ——
+       * 掩码等于白做。这里改成：默认只显示掩码，需要时点「显示」按钮才展开；
+       * 完整激活码只留在内存里的行数据上，不进 DOM 属性。
+       */
+      function maskActivationCode(code) {
+        var text = String(code || '');
+        if (!text) return '';
+        if (text.length <= 8) return text;
+        return text.substring(0, 4) + '***' + text.substring(text.length - 4);
+      }
 
-        if (!logs || logs.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 40px;">暂无激活记录</td></tr>';
+      function activationCodeCell(log, index) {
+        var code = log.activationKey || log.activation_key || '';
+        if (!code) return '<span class="placeholder">—</span>';
+        return '<span class="mono" data-code-index="' + index + '">' +
+          escapeHtml(maskActivationCode(code)) + '</span> ' +
+          '<button type="button" class="btn btn-secondary btn-sm" data-reveal-code="' + index +
+          '" aria-expanded="false">显示</button>';
+      }
+
+      function getKeyword() {
+        var el = document.getElementById('log-keyword');
+        return el ? el.value.trim().toLowerCase() : '';
+      }
+
+      function getStatusFilter() {
+        var el = document.getElementById('log-status');
+        return el ? el.value : '';
+      }
+
+      function matchFilter(row) {
+        var status = getStatusFilter();
+        if (status && String(row.status || '').toUpperCase().indexOf(status) !== 0) return false;
+        var keyword = getKeyword();
+        if (keyword) {
+          var haystack = [row.macAddress, row.softwareName, row.ip, row.status].join(' ').toLowerCase();
+          if (haystack.indexOf(keyword) === -1) return false;
+        }
+        return true;
+      }
+
+      function setTableState(html) {
+        document.getElementById('logs-table').innerHTML = html;
+      }
+
+      function renderRows(rows) {
+        currentPageRows = rows;
+        if (!rows.length) {
+          setTableState('<tr><td colspan="' + COLSPAN + '" class="empty-state">没有符合条件的激活记录</td></tr>');
+          return;
+        }
+        setTableState(rows.map(function (log, index) {
+          return '<tr>' +
+            '<td>' + escapeHtml(String(log.id)) + '</td>' +
+            '<td class="mono">' + escapeHtml(log.macAddress || '-') + '</td>' +
+            '<td>' + escapeHtml(log.softwareName || '-') + '</td>' +
+            '<td>' + activationCodeCell(log, index) + '</td>' +
+            '<td>' + statusBadge(log.status) + '</td>' +
+            '<td>' + escapeHtml(log.ip || '-') + '</td>' +
+            '<td>' + escapeHtml(formatTime(log.createdAt)) + '</td>' +
+            '</tr>';
+        }).join(''));
+      }
+
+      function setPagingDisabled(disabled) {
+        document.getElementById('log-prev').disabled = disabled;
+        document.getElementById('log-next').disabled = disabled;
+      }
+
+      function updatePagination(shownCount) {
+        var pageInfo = document.getElementById('log-page-info');
+        var summary = document.getElementById('log-summary');
+        var prev = document.getElementById('log-prev');
+        var next = document.getElementById('log-next');
+        var current = Math.floor(state.offset / state.limit) + 1;
+
+        if (state.total === null) {
+          var estimated = Math.max(1, Math.ceil(state.rows.length / state.limit));
+          pageInfo.textContent = '第 ' + current + ' / ' + estimated + ' 页 · 已加载 ' + state.rows.length +
+            ' 条（后端未返回总数，最多 200 条）';
+          summary.textContent = '已加载 ' + state.rows.length + ' 条';
+          prev.disabled = state.offset <= 0;
+          next.disabled = state.rows.length < state.limit;
           return;
         }
 
-        tbody.innerHTML = logs.map(log => {
-          let statusClass = 'success';
-          if (log.status === 'FAILED') statusClass = 'failed';
-          else if (log.status === 'RENEWAL') statusClass = 'renewal';
-
-          const keyDisplay = log.activation_key || log.activationKey || '-';
-          const maskedKey = keyDisplay.length > 8 ? keyDisplay.substring(0, 4) + '***' + keyDisplay.substring(keyDisplay.length - 4) : keyDisplay;
-
-          return `
-            <tr>
-              <td>${escapeHtml(String(log.id))}</td>
-              <td style="font-family: monospace;">${escapeHtml(log.macAddress || '-')}</td>
-              <td>${escapeHtml(log.softwareName || '-')}</td>
-              <td style="font-family: monospace;" title="${escapeHtml(keyDisplay)}">${escapeHtml(maskedKey)}</td>
-              <td><span class="status ${statusClass}">${escapeHtml(log.status || '-')}</span></td>
-              <td>${escapeHtml(log.ip || '-')}</td>
-              <td>${escapeHtml(new Date(log.createdAt || log.created_at).toLocaleString('zh-CN'))}</td>
-            </tr>
-          `;
-        }).join('');
-      } catch (error) {
-        console.error('Error loading logs:', error);
-        document.getElementById('logs-table').innerHTML =
-          '<tr><td colspan="7" style="text-align: center; padding: 40px; color: red;">加载失败</td></tr>';
+        var totalPages = Math.max(1, Math.ceil(state.total / state.limit));
+        pageInfo.textContent = '第 ' + current + ' / ' + totalPages + ' 页 · 共 ' + state.total + ' 条' +
+          (shownCount !== state.rows.length ? '（本页筛选后 ' + shownCount + ' 条）' : '');
+        summary.textContent = '共 ' + state.total + ' 条';
+        prev.disabled = state.offset <= 0;
+        next.disabled = state.offset + state.limit >= state.total;
       }
-    }
 
-    // 侧边栏子菜单切换
-    function toggleSidebarSubmenu(link) {
-      const submenu = link.nextElementSibling;
-      if (submenu && submenu.classList.contains('sidebar-submenu')) {
-        submenu.classList.toggle('open');
-        link.classList.toggle('open');
+      function renderCurrentPage() {
+        var filtered = state.rows.filter(matchFilter);
+        var pageRows = state.serverPaged ? filtered : filtered.slice(state.offset, state.offset + state.limit);
+        renderRows(pageRows);
+        updatePagination(filtered.length);
       }
-    }
 
-    // 高亮当前页面
-    const currentPath = window.location.pathname;
-    document.querySelectorAll('.sidebar-nav a').forEach(link => {
-      const href = link.getAttribute('href');
-      if (href === currentPath || href === currentPath + '/') {
-        link.classList.add('active');
-        const submenu = link.closest('.sidebar-submenu');
-        if (submenu) {
-          submenu.classList.add('open');
-          const parentLink = submenu.previousElementSibling;
-          if (parentLink) parentLink.classList.add('open');
+      async function loadLogs() {
+        var tbody = document.getElementById('logs-table');
+        state.loading = true;
+        setPagingDisabled(true);
+        tbody.innerHTML = '<tr><td colspan="' + COLSPAN + '" class="loading-state">加载中…</td></tr>';
+
+        var url = ENDPOINT + '?limit=' + state.limit + '&offset=' + state.offset +
+          '&keyword=' + encodeURIComponent(getKeyword()) +
+          '&status=' + encodeURIComponent(getStatusFilter());
+
+        try {
+          var payload = await AdminCore.api(url);
+
+          if (Array.isArray(payload)) {
+            // 旧后端：一次性返回最多 200 条的数组，分页在前端做
+            state.serverPaged = false;
+            state.rows = payload;
+            state.total = null;
+          } else {
+            // 新后端：{ logs, total, limit, offset }
+            state.serverPaged = true;
+            state.rows = Array.isArray(payload.logs) ? payload.logs : [];
+            state.total = typeof payload.total === 'number' ? payload.total : null;
+            var serverLimit = (typeof payload.limit === 'number' && payload.limit > 0) ? payload.limit : state.limit;
+            if (serverLimit !== state.limit) {
+              // 服务端把 limit 夹成了别的值：用真实值重取一次，免得页码算错
+              state.limit = serverLimit;
+              state.offset = Math.floor(state.offset / serverLimit) * serverLimit;
+              await loadLogs();
+              return;
+            }
+          }
+
+          renderCurrentPage();
+        } catch (error) {
+          console.error('加载激活日志失败:', error);
+          state.rows = [];
+          state.total = null;
+          tbody.innerHTML = '<tr><td colspan="' + COLSPAN + '" class="empty-state error">加载失败：' +
+            escapeHtml(error.message || '未知错误') +
+            ' <button type="button" class="btn btn-secondary btn-sm" data-retry>重试</button></td></tr>';
+          updatePagination(0);
+        } finally {
+          state.loading = false;
         }
       }
-    });
 
-    document.addEventListener('DOMContentLoaded', () => {
-      loadSettings();
-      loadLogs();
-    });
+      function reloadFromFirstPage() {
+        state.offset = 0;
+        loadLogs();
+      }
+
+      document.addEventListener('DOMContentLoaded', function () {
+        document.getElementById('btn-refresh').addEventListener('click', function () {
+          AdminCore.withBusy(this, loadLogs, '刷新中…');
+        });
+
+        document.getElementById('log-prev').addEventListener('click', function () {
+          if (state.loading || state.offset <= 0) return;
+          state.offset = Math.max(0, state.offset - state.limit);
+          AdminCore.withBusy(this, loadLogs, '加载中…').then(function () { updatePagination(state.rows.length); });
+        });
+
+        document.getElementById('log-next').addEventListener('click', function () {
+          if (state.loading) return;
+          if (state.total !== null && state.offset + state.limit >= state.total) return;
+          if (state.total === null && state.rows.length < state.limit) return;
+          state.offset += state.limit;
+          AdminCore.withBusy(this, loadLogs, '加载中…').then(function () { updatePagination(state.rows.length); });
+        });
+
+        document.getElementById('log-status').addEventListener('change', reloadFromFirstPage);
+
+        document.getElementById('log-keyword').addEventListener('input', function () {
+          if (filterTimer) clearTimeout(filterTimer);
+          filterTimer = setTimeout(reloadFromFirstPage, 300);
+        });
+
+        document.getElementById('logs-table').addEventListener('click', function (event) {
+          var target = event.target;
+          if (!target.closest) return;
+
+          var retry = target.closest('[data-retry]');
+          if (retry) {
+            loadLogs();
+            return;
+          }
+
+          var revealBtn = target.closest('[data-reveal-code]');
+          if (!revealBtn) return;
+
+          var index = Number(revealBtn.getAttribute('data-reveal-code'));
+          var row = currentPageRows[index];
+          if (!row) return;
+
+          var holder = revealBtn.parentElement;
+          var span = holder.querySelector('[data-code-index]');
+          if (!span) return;
+
+          var code = row.activationKey || row.activation_key || '';
+          var expanded = revealBtn.getAttribute('aria-expanded') === 'true';
+          if (expanded) {
+            span.textContent = maskActivationCode(code);
+            revealBtn.textContent = '显示';
+            revealBtn.setAttribute('aria-expanded', 'false');
+          } else {
+            span.textContent = code;
+            revealBtn.textContent = '隐藏';
+            revealBtn.setAttribute('aria-expanded', 'true');
+          }
+        });
+
+        loadLogs();
+      });
+    })();
   </script>
-  <script src="/js/admin-theme.js" defer></script>
-  <script src="/js/lucide-icons.js"></script>
-  <script src="/js/admin-sidebar.js?v=20260622-2300" defer></script>
+  <script src="/js/admin-theme.js?v=20261222c" defer></script>
+  <script src="/js/lucide-icons.js?v=20261222c"></script>
+  <script src="/js/admin-sidebar.js?v=20261222c" defer></script>
 </body>
 </html>

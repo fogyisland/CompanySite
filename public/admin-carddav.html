@@ -7,164 +7,101 @@
   <link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/themes/theme-variables.css">
-  <link rel="stylesheet" href="/css/pages/admin.css?v=20260623-1503">
-  <link rel="stylesheet" href="/css/admin-theme.css?v=20260623-1503">
-  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20260622-1700">
+  <link rel="stylesheet" href="/css/pages/admin.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-theme.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20261222b">
   <!-- 安全渲染工具：转义 / 地址白名单的唯一事实来源（public/js/safe-html.js） -->
-  <script src="/js/safe-html.js?v=1"></script>
+  <script src="/js/safe-html.js?v=20261222c"></script>
+  <script src="/js/toast.js?v=20261222c"></script>
+  <script src="/js/admin-core.js?v=20261222c"></script>
 </head>
 <body>
   <div class="admin-layout">
     <main class="admin-main">
-    <h1 style="font-size: 24px; margin-bottom: 10px;">CardDAV 配置</h1>
-    <p style="color: var(--text-light); margin-bottom: 30px;">配置 CardDAV 服务器地址，供本地通讯录应用同步联系人使用</p>
-
-    <div class="message" id="message"></div>
-
-    <!-- 常用模板 -->
-    <div class="template-box">
-      <h4>快速添加服务器模板</h4>
-      <div class="template-list">
-        <button class="template-btn" onclick="addTemplate('google')">Google Contacts</button>
-        <button class="template-btn" onclick="addTemplate('icloud')">iCloud</button>
-        <button class="template-btn" onclick="addTemplate('outlook')">Outlook</button>
+      <div class="page-header">
+        <div>
+          <h1>CardDAV 配置</h1>
+          <p class="page-desc">配置 CardDAV 服务器地址，供本地通讯录应用同步联系人使用。</p>
+        </div>
+        <div class="actions">
+          <span class="badge badge-neutral" id="carddav-status">状态未知</span>
+          <button type="button" class="btn btn-secondary btn-sm" id="toggle-enabled">启用 / 停用</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="refresh-btn">刷新</button>
+        </div>
       </div>
-    </div>
 
-    <!-- 服务器列表 -->
-    <div class="form-card">
-      <h3 class="section-title">CardDAV 服务器列表</h3>
-
-      <div id="server-list" class="server-list">
-        <div class="empty-state">暂无配置的服务器</div>
+      <!-- 常用模板 -->
+      <div class="template-box">
+        <h4>快速添加服务器模板</h4>
+        <div class="template-list">
+          <button type="button" class="template-btn" data-template="google">Google Contacts</button>
+          <button type="button" class="template-btn" data-template="icloud">iCloud</button>
+          <button type="button" class="template-btn" data-template="outlook">Outlook</button>
+        </div>
       </div>
-    </div>
 
-    <!-- 添加/编辑表单 -->
-    <div class="form-card">
-      <h3 class="section-title">添加 CardDAV 服务器</h3>
+      <!-- 服务器列表 -->
+      <div class="form-card">
+        <h3 class="section-title">CardDAV 服务器列表</h3>
 
-      <form id="server-form">
-        <div class="form-group">
-          <label>服务器名称</label>
-          <input type="text" id="server-name" placeholder="例如：我的 Google 通讯录">
+        <div id="server-list" class="server-list">
+          <div class="loading-state">加载中...</div>
         </div>
+      </div>
 
-        <div class="form-group">
-          <label>CardDAV 服务器地址</label>
-          <input type="text" id="server-url" placeholder="https://www.googleapis.com/carddav/v1/principals/">
-          <small>CardDAV 服务器的 URL 地址</small>
-        </div>
+      <!-- 添加/编辑表单 -->
+      <div class="form-card">
+        <h3 class="section-title" id="form-title">添加 CardDAV 服务器</h3>
 
-        <div class="form-group">
-          <label>用户名</label>
-          <input type="text" id="server-user" placeholder="您的邮箱或用户名">
-        </div>
+        <form id="server-form" novalidate>
+          <div class="form-group">
+            <label for="server-name">服务器名称</label>
+            <input type="text" id="server-name" placeholder="例如：我的 Google 通讯录" maxlength="100">
+          </div>
 
-        <div class="form-group">
-          <label>密码</label>
-          <input type="password" id="server-pass" placeholder="应用专用密码（如 Google）">
-          <small>建议使用应用专用密码，不要使用登录密码</small>
-        </div>
+          <div class="form-group">
+            <label for="server-url">CardDAV 服务器地址</label>
+            <input type="url" id="server-url" placeholder="https://www.googleapis.com/carddav/v1/principals/" maxlength="500">
+            <small class="field-hint">必须以 https:// 开头</small>
+          </div>
 
-        <div class="btn-group">
-          <button type="button" class="btn btn-primary" onclick="addServer()">添加服务器</button>
-          <button type="button" class="btn btn-outline" onclick="clearForm()">清空表单</button>
-        </div>
-      </form>
-    </div>
-  </main></div>
+          <div class="form-group">
+            <label for="server-user">用户名</label>
+            <input type="text" id="server-user" placeholder="您的邮箱或用户名" maxlength="200">
+          </div>
+
+          <div class="form-group">
+            <label for="server-pass">密码</label>
+            <input type="password" id="server-pass" placeholder="应用专用密码（如 Google）" maxlength="200">
+            <small class="field-hint" id="pass-hint">建议使用应用专用密码，不要使用登录密码</small>
+          </div>
+
+          <div class="btn-group">
+            <button type="submit" class="btn btn-primary" id="save-btn">添加服务器</button>
+            <button type="button" class="btn btn-outline" id="clear-btn">清空表单</button>
+            <button type="button" class="btn btn-cancel" id="cancel-edit-btn">取消编辑</button>
+          </div>
+        </form>
+      </div>
+    </main></div>
 
   <script>
     /**
-     * HTML 转义 —— 统一走 SafeHtml（public/js/safe-html.js），那里是唯一事实来源。
+     * CardDAV 配置（管理员）。
      *
-     * 原实现（div.textContent → innerHTML）只转义 & < >、**不转义引号**，
-     * 放在属性上下文里形同虚设；`if (!text) return ''` 还会把数字 0 变成空串。
+     * 关键点：
+     * - GET /api/carddav 需要管理员鉴权，统一走 AdminCore.api（自动带 cookie、
+     *   401 跳登录、非 2xx 抛错）。旧代码直接 fetch 且不判断 ok，
+     *   未登录时把错误对象当配置用，列表渲染成「暂无配置的服务器」，
+     *   用户会误以为配置被清空。
+     * - 保存 / 删除都是「先请求、成功后再更新本地状态」，
+     *   不再先本地 push 再发请求（失败会留下脏数据）。
+     * - 删除成功后重新拉取配置，列表与服务端保持一致。
      */
-    function escapeHtml(text) {
-      return SafeHtml.escapeHtml(text);
-    }
+    (function () {
+      'use strict';
 
-    let carddavConfig = { enabled: true, servers: [] };
-
-    async function loadSettings() {
-      try {
-        const response = await fetch('/api/settings', { credentials: 'include' });
-        if (!response.ok && response.status === 401) {
-          window.location.href = '/login';
-          return;
-        }
-        const settings = await response.json();
-
-        if (settings.companyName) {
-          document.getElementById('header-logo-text').textContent = ' ' + settings.companyName + ' 管理后台';
-          document.title = settings.companyName + ' - CardDAV 设置';
-        }
-
-        // Logo 地址先过白名单再转义 —— 管理员可控的字段不能直接拼进 HTML。
-        const logoUrl = SafeHtml.escapeHtml(SafeHtml.safeImageUrl(settings.logo));
-        if (logoUrl) {
-          document.getElementById('header-logo-icon').outerHTML =
-            '<img src="' + logoUrl + '?t=' + Date.now() + '" alt="Logo" id="header-logo-icon" style="height:40px;width:auto;">';
-        }
-
-        // 应用主题
-        if (settings.siteTheme) {
-          document.documentElement.setAttribute('data-theme', settings.siteTheme);
-        }
-      } catch (error) {
-        console.error('Error loading settings:', error);
-      }
-    }
-
-    async function loadCardDav() {
-      try {
-        const response = await fetch('/api/carddav');
-        carddavConfig = await response.json();
-        renderServerList();
-      } catch (error) {
-        console.error('Error loading CardDAV:', error);
-        showMessage('加载 CardDAV 配置失败', 'error');
-      }
-    }
-
-    function renderServerList() {
-      const container = document.getElementById('server-list');
-      const servers = carddavConfig.servers || [];
-
-      if (servers.length === 0) {
-        container.innerHTML = '<div class="empty-state">暂无配置的服务器，点击下方表单添加</div>';
-        return;
-      }
-
-      container.innerHTML = servers.map((server, index) => `
-        <div class="server-item">
-          <h4>${escapeHtml(server.name)}</h4>
-          <div class="server-info">
-            <div><span>服务器地址：</span><strong style="font-family: monospace; font-size: 12px;">${escapeHtml(server.url)}</strong></div>
-            <div><span>用户名：</span><strong>${escapeHtml(server.user || '-')}</strong></div>
-          </div>
-          <div class="btn-group">
-            <button class="btn-copy" onclick="copyConfig(${escapeHtml(index)})">复制配置</button>
-            <button class="btn-copy" onclick="deleteServer(${escapeHtml(index)})">删除</button>
-          </div>
-        </div>
-      `).join('');
-    }
-
-    /**
-     * HTML 转义 —— 统一走 SafeHtml（public/js/safe-html.js），那里是唯一事实来源。
-     *
-     * 原实现（div.textContent → innerHTML）只转义 & < >、**不转义引号**，
-     * 放在属性上下文里形同虚设；`if (!text) return ''` 还会把数字 0 变成空串。
-     */
-    function escapeHtml(text) {
-      return SafeHtml.escapeHtml(text);
-    }
-
-    function addTemplate(type) {
-      const templates = {
+      var TEMPLATES = {
         google: {
           name: 'Google Contacts',
           url: 'https://www.googleapis.com/carddav/v1/principals/',
@@ -178,151 +115,360 @@
           pass: ''
         },
         outlook: {
+          // 旧地址拼成了 .../api/conacts/（少了一个 t），已修正为 contacts
           name: 'Outlook',
-          url: 'https://outlook.office.com/api/conacts/',
+          url: 'https://outlook.office.com/api/contacts/',
           user: '',
           pass: ''
         }
       };
 
-      if (templates[type]) {
-        document.getElementById('server-name').value = templates[type].name;
-        document.getElementById('server-url').value = templates[type].url;
-        document.getElementById('server-user').value = templates[type].user;
-        document.getElementById('server-pass').value = templates[type].pass;
-      }
-    }
+      var carddavConfig = { enabled: false, servers: [] };
+      var editIndex = -1;
+      var listContainer = document.getElementById('server-list');
 
-    async function addServer() {
-      const name = document.getElementById('server-name').value.trim();
-      const url = document.getElementById('server-url').value.trim();
-      const user = document.getElementById('server-user').value.trim();
-      const pass = document.getElementById('server-pass').value;
-
-      if (!name || !url) {
-        showMessage('请填写服务器名称和地址', 'error');
-        return;
+      function escapeHtml(value) {
+        return SafeHtml.escapeHtml(value);
       }
 
-      const server = { name, url, user, pass };
-
-      // 如果密码为空，不保存
-      if (!pass) {
-        delete server.pass;
+      function getServers() {
+        return Array.isArray(carddavConfig.servers) ? carddavConfig.servers : [];
       }
 
-      carddavConfig.servers = carddavConfig.servers || [];
-      carddavConfig.servers.push(server);
+      function renderStatus() {
+        var badge = document.getElementById('carddav-status');
+        if (!badge) return;
+        if (carddavConfig.enabled) {
+          badge.className = 'badge badge-success';
+          badge.textContent = '已启用';
+        } else {
+          badge.className = 'badge badge-neutral';
+          badge.textContent = '已停用';
+        }
+      }
 
-      try {
-        const response = await fetch('/api/carddav', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(carddavConfig),
-          credentials: 'include'
+      function renderLoading() {
+        listContainer.innerHTML = '<div class="loading-state">加载中...</div>';
+      }
+
+      function renderError(message) {
+        listContainer.innerHTML =
+          '<div class="empty-state error">加载失败：' + escapeHtml(message) +
+          ' <button type="button" class="btn btn-sm" data-action="retry">重试</button></div>';
+      }
+
+      function renderEmpty() {
+        listContainer.innerHTML =
+          '<div class="empty-state">暂无配置的服务器，点击下方表单添加</div>';
+      }
+
+      function renderServerList() {
+        var servers = getServers();
+        if (!servers.length) {
+          renderEmpty();
+          return;
+        }
+
+        listContainer.innerHTML = servers.map(function (server, index) {
+          return '' +
+            '<div class="server-item">' +
+              '<div class="server-info">' +
+                '<div><span>服务器名称：</span><strong>' + escapeHtml(server.name || '-') + '</strong></div>' +
+                '<div><span>服务器地址：</span><strong class="mono">' + escapeHtml(server.url || '-') + '</strong></div>' +
+                '<div><span>用户名：</span><strong>' + escapeHtml(server.user || '-') + '</strong></div>' +
+                '<div><span>密码：</span><strong>' + (server.pass ? '已设置' : '未设置') + '</strong></div>' +
+              '</div>' +
+              '<div class="btn-group">' +
+                '<button type="button" class="btn btn-sm btn-view" data-action="edit" data-index="' + index + '">编辑</button>' +
+                '<button type="button" class="btn btn-sm btn-copy" data-action="copy" data-index="' + index + '">复制配置</button>' +
+                '<button type="button" class="btn btn-sm btn-danger" data-action="delete" data-index="' + index + '">删除</button>' +
+              '</div>' +
+            '</div>';
+        }).join('');
+      }
+
+      async function loadCardDav() {
+        renderLoading();
+        try {
+          var data = await AdminCore.api('/api/carddav');
+          carddavConfig = (data && typeof data === 'object') ? data : { enabled: false, servers: [] };
+          if (!Array.isArray(carddavConfig.servers)) carddavConfig.servers = [];
+          renderServerList();
+          renderStatus();
+        } catch (error) {
+          if (error && error.isAuthError) return;
+          console.error('[admin-carddav] 加载配置失败:', error);
+          carddavConfig = { enabled: false, servers: [] };
+          renderError(error && error.message ? error.message : '未知错误');
+          var badge = document.getElementById('carddav-status');
+          if (badge) {
+            badge.className = 'badge badge-danger';
+            badge.textContent = '状态未知';
+          }
+        }
+      }
+
+      function setFormMode(isEditing) {
+        document.getElementById('form-title').textContent = isEditing ? '编辑 CardDAV 服务器' : '添加 CardDAV 服务器';
+        document.getElementById('save-btn').textContent = isEditing ? '保存修改' : '添加服务器';
+        document.getElementById('pass-hint').textContent = isEditing
+          ? '留空表示不修改原密码'
+          : '建议使用应用专用密码，不要使用登录密码';
+        var cancelBtn = document.getElementById('cancel-edit-btn');
+        // .btn 设置了 display:inline-flex，会盖掉 [hidden]，所以这里直接控制 display
+        cancelBtn.style.display = isEditing ? '' : 'none';
+      }
+
+      function resetForm() {
+        editIndex = -1;
+        document.getElementById('server-form').reset();
+        setFormMode(false);
+      }
+
+      function startEdit(index) {
+        var server = getServers()[index];
+        if (!server) {
+          AdminCore.toast('未找到要编辑的服务器', 'error');
+          return;
+        }
+        editIndex = index;
+        document.getElementById('server-name').value = server.name || '';
+        document.getElementById('server-url').value = server.url || '';
+        document.getElementById('server-user').value = server.user || '';
+        document.getElementById('server-pass').value = '';   // 留空 = 不修改密码
+        setFormMode(true);
+        document.getElementById('server-name').focus();
+      }
+
+      function applyTemplate(type) {
+        var template = TEMPLATES[type];
+        if (!template) return;
+        resetForm();
+        document.getElementById('server-name').value = template.name;
+        document.getElementById('server-url').value = template.url;
+        document.getElementById('server-user').value = template.user;
+        document.getElementById('server-pass').value = template.pass;
+        document.getElementById('server-name').focus();
+      }
+
+      async function saveServer(event) {
+        event.preventDefault();
+
+        var name = document.getElementById('server-name').value.trim();
+        var url = document.getElementById('server-url').value.trim();
+        var user = document.getElementById('server-user').value.trim();
+        var pass = document.getElementById('server-pass').value;
+
+        if (!name) {
+          AdminCore.toast('请填写服务器名称', 'warn');
+          document.getElementById('server-name').focus();
+          return;
+        }
+        if (!url) {
+          AdminCore.toast('请填写 CardDAV 服务器地址', 'warn');
+          document.getElementById('server-url').focus();
+          return;
+        }
+        if (!/^https:\/\//i.test(url)) {
+          AdminCore.toast('服务器地址必须以 https:// 开头', 'error');
+          document.getElementById('server-url').focus();
+          return;
+        }
+
+        // 先构造目标配置，请求成功后才写回本地状态
+        var servers = getServers().map(function (server) {
+          return {
+            name: server.name,
+            url: server.url,
+            user: server.user,
+            pass: server.pass
+          };
         });
 
-        if (response.ok) {
-          showMessage('服务器添加成功', 'success');
-          renderServerList();
-          clearForm();
+        if (editIndex >= 0 && servers[editIndex]) {
+          var existing = servers[editIndex];
+          servers[editIndex] = {
+            name: name,
+            url: url,
+            user: user,
+            pass: pass ? pass : existing.pass      // 密码留空 = 不修改
+          };
         } else {
-          showMessage('保存失败', 'error');
+          var server = { name: name, url: url, user: user };
+          if (pass) server.pass = pass;            // 密码为空则不保存
+          servers.push(server);
         }
-      } catch (error) {
-        showMessage('保存失败: ' + error.message, 'error');
+
+        var wasEditing = editIndex >= 0;
+        var saveBtn = document.getElementById('save-btn');
+
+        await AdminCore.withBusy(saveBtn, async function () {
+          try {
+            var result = await AdminCore.api('/api/carddav', {
+              method: 'PUT',
+              body: { enabled: carddavConfig.enabled === true, servers: servers }
+            });
+            resetForm();
+            carddavConfig = (result && typeof result === 'object')
+              ? result
+              : { enabled: carddavConfig.enabled, servers: servers };
+            if (!Array.isArray(carddavConfig.servers)) carddavConfig.servers = servers;
+            renderServerList();
+            renderStatus();
+            AdminCore.toast(wasEditing ? '服务器已更新' : '服务器添加成功', 'success');
+          } catch (error) {
+            if (error && error.isAuthError) return;
+            console.error('[admin-carddav] 保存失败:', error);
+            AdminCore.toast(error && error.message ? error.message : '保存失败', 'error');
+          }
+        }, '保存中...');
       }
-    }
 
-    async function deleteServer(index) {
-      if (!confirm('确定要删除这个服务器配置吗？')) return;
+      async function deleteServer(index, button) {
+        var servers = getServers().slice();
+        if (index < 0 || index >= servers.length) {
+          AdminCore.toast('未找到要删除的服务器配置', 'error');
+          return;
+        }
+        if (!confirm('确定要删除这个服务器配置吗？')) return;
 
-      carddavConfig.servers.splice(index, 1);
+        servers.splice(index, 1);
 
-      try {
-        const response = await fetch('/api/carddav', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(carddavConfig),
-          credentials: 'include'
-        });
+        await AdminCore.withBusy(button, async function () {
+          try {
+            await AdminCore.api('/api/carddav', {
+              method: 'PUT',
+              body: { enabled: carddavConfig.enabled === true, servers: servers }
+            });
+            AdminCore.toast('服务器已删除', 'success');
+            if (editIndex === index) resetForm();
+            // 删除成功后重新拉取，保证列表与服务端一致
+            await loadCardDav();
+          } catch (error) {
+            if (error && error.isAuthError) return;
+            console.error('[admin-carddav] 删除失败:', error);
+            AdminCore.toast(error && error.message ? error.message : '删除失败', 'error');
+          }
+        }, '删除中...');
+      }
 
-        if (response.ok) {
-          showMessage('服务器已删除', 'success');
-          renderServerList();
+      async function copyConfig(index) {
+        var server = getServers()[index];
+        if (!server) {
+          AdminCore.toast('未找到要复制的服务器配置', 'error');
+          return;
+        }
+
+        var config =
+          '名称: ' + (server.name || '') + '\n' +
+          '地址: ' + (server.url || '') + '\n' +
+          '用户名: ' + (server.user || '(空)') + '\n' +
+          '密码: ' + (server.pass ? '(已设置)' : '(空)');
+
+        var copied = false;
+
+        // 优先用现代 Clipboard API
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          try {
+            await navigator.clipboard.writeText(config);
+            copied = true;
+          } catch (error) {
+            copied = false;
+          }
+        }
+
+        // 降级方案：execCommand 已废弃，只在没有 Clipboard API 时兜底
+        if (!copied) {
+          var textarea = document.createElement('textarea');
+          textarea.value = config;
+          textarea.setAttribute('readonly', '');
+          textarea.style.position = 'fixed';
+          textarea.style.top = '-1000px';
+          textarea.style.opacity = '0';
+          document.body.appendChild(textarea);
+          textarea.select();
+          try {
+            copied = document.execCommand('copy');
+          } catch (error) {
+            copied = false;
+          }
+          document.body.removeChild(textarea);
+        }
+
+        if (copied) {
+          AdminCore.toast('配置信息已复制到剪贴板', 'success');
         } else {
-          showMessage('删除失败', 'error');
+          AdminCore.toast('复制失败，请手动选择配置内容复制', 'error');
         }
-      } catch (error) {
-        showMessage('删除失败: ' + error.message, 'error');
       }
-    }
 
-    function copyConfig(index) {
-      const server = carddavConfig.servers[index];
-      const config = `名称: ${server.name}
-地址: ${server.url}
-用户名: ${server.user || '(空)'}
-密码: ${server.pass ? '(已设置)' : '(空)'}`;
+      async function toggleEnabled(button) {
+        var next = carddavConfig.enabled !== true;
+        await AdminCore.withBusy(button, async function () {
+          try {
+            var result = await AdminCore.api('/api/carddav', {
+              method: 'PUT',
+              body: { enabled: next, servers: getServers() }
+            });
+            carddavConfig = (result && typeof result === 'object')
+              ? result
+              : { enabled: next, servers: getServers() };
+            if (!Array.isArray(carddavConfig.servers)) carddavConfig.servers = [];
+            renderStatus();
+            AdminCore.toast(next ? 'CardDAV 已启用' : 'CardDAV 已停用', 'success');
+          } catch (error) {
+            if (error && error.isAuthError) return;
+            console.error('[admin-carddav] 切换启用状态失败:', error);
+            AdminCore.toast(error && error.message ? error.message : '保存失败', 'error');
+          }
+        }, '保存中...');
+      }
 
-      navigator.clipboard.writeText(config).then(() => {
-        showMessage('配置信息已复制到剪贴板', 'success');
-      }).catch(() => {
-        // 降级方案
-        const textarea = document.createElement('textarea');
-        textarea.value = config;
-        document.body.appendChild(textarea);
-        textarea.select();
-        document.execCommand('copy');
-        document.body.removeChild(textarea);
-        showMessage('配置信息已复制到剪贴板', 'success');
+      // 服务器列表事件委托
+      listContainer.addEventListener('click', function (event) {
+        var btn = event.target.closest('[data-action]');
+        if (!btn) return;
+        var action = btn.getAttribute('data-action');
+        var index = parseInt(btn.getAttribute('data-index'), 10);
+
+        if (action === 'retry') {
+          loadCardDav();
+        } else if (action === 'edit') {
+          startEdit(index);
+        } else if (action === 'copy') {
+          copyConfig(index);
+        } else if (action === 'delete') {
+          deleteServer(index, btn);
+        }
       });
-    }
 
-    function clearForm() {
-      document.getElementById('server-form').reset();
-    }
+      // 模板按钮事件委托
+      document.querySelector('.template-list').addEventListener('click', function (event) {
+        var btn = event.target.closest('[data-template]');
+        if (!btn) return;
+        applyTemplate(btn.getAttribute('data-template'));
+      });
 
-    function showMessage(text, type) {
-      const msg = document.getElementById('message');
-      msg.textContent = text;
-      msg.className = 'message ' + type;
-      setTimeout(() => {
-        msg.className = 'message';
-      }, 4000);
-    }
+      document.getElementById('server-form').addEventListener('submit', saveServer);
+      document.getElementById('clear-btn').addEventListener('click', resetForm);
+      document.getElementById('cancel-edit-btn').addEventListener('click', resetForm);
 
-    document.addEventListener('DOMContentLoaded', () => {
-      loadSettings();
-      loadCardDav();
-    });
+      document.getElementById('toggle-enabled').addEventListener('click', function (event) {
+        toggleEnabled(event.currentTarget);
+      });
 
-    // 侧边栏子菜单切换
-    function toggleSidebarSubmenu(link) {
-      const submenu = link.nextElementSibling;
-      if (submenu && submenu.classList.contains('sidebar-submenu')) {
-        submenu.classList.toggle('open');
-        link.classList.toggle('open');
-      }
-    }
+      document.getElementById('refresh-btn').addEventListener('click', function (event) {
+        AdminCore.withBusy(event.currentTarget, loadCardDav, '刷新中...');
+      });
 
-    // 高亮当前页面
-    const currentPath = window.location.pathname;
-    document.querySelectorAll('.sidebar-nav a').forEach(link => {
-      const href = link.getAttribute('href');
-      if (href === currentPath || href === currentPath + '/') {
-        link.classList.add('active');
-        const submenu = link.closest('.sidebar-submenu');
-        if (submenu) {
-          submenu.classList.add('open');
-          const parentLink = submenu.previousElementSibling;
-          if (parentLink) parentLink.classList.add('open');
-        }
-      }
-    });
+      document.addEventListener('DOMContentLoaded', function () {
+        setFormMode(false);
+        loadCardDav();
+      });
+    })();
   </script>
-  <script src="/js/admin-theme.js" defer></script>
-  <script src="/js/lucide-icons.js"></script>
-  <script src="/js/admin-sidebar.js?v=20260622-2300" defer></script>
+  <script src="/js/admin-theme.js?v=20261222c" defer></script>
+  <script src="/js/lucide-icons.js?v=20261222c"></script>
+  <script src="/js/admin-sidebar.js?v=20261222c" defer></script>
 </body>
 </html>

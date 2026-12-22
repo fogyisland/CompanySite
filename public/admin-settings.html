@@ -7,356 +7,460 @@
   <link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/themes/theme-variables.css">
-  <link rel="stylesheet" href="/css/pages/admin.css?v=20260623-1503">
-  <link rel="stylesheet" href="/css/admin-theme.css?v=20260623-1503">
-  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20260622-1700">
+  <link rel="stylesheet" href="/css/pages/admin.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-theme.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20261222b">
   <!-- 安全渲染工具：转义 / 地址白名单的唯一事实来源（public/js/safe-html.js） -->
-  <script src="/js/safe-html.js?v=1"></script>
+  <script src="/js/safe-html.js?v=20261222c"></script>
+  <script src="/js/toast.js?v=20261222c"></script>
+  <script src="/js/admin-core.js?v=20261222c"></script>
 </head>
 <body>
   <div class="admin-layout">
     <main class="admin-main settings-page">
-    <h1 class="page-title">网站设置</h1>
-
-    <div class="alert alert-success" id="message"></div>
-
-    <div class="settings-card">
-      <form id="settings-form">
-        <input type="hidden" id="siteTheme" name="siteTheme" value="default">
-        <div class="settings-group">
-          <h3 class="settings-heading">Logo 设置</h3>
-
-          <div class="field">
-            <label>上传 Logo</label>
-            <div class="logo-area">
-              <div class="logo-thumb" id="logo-preview">
-                <span class="empty-text">暂无Logo</span>
-              </div>
-              <div>
-                <button type="button" class="btn-primary" onclick="document.getElementById('logo-input').click()">选择图片</button>
-                <p class="field-hint">建议尺寸: 200x60 像素</p>
-              </div>
-            </div>
-            <input type="file" id="logo-input" accept="image/*" style="display:none;">
-          </div>
+      <div class="page-header">
+        <div>
+          <h1>网站设置</h1>
+          <p class="page-desc">企业信息、站点主题与后台界面外观</p>
         </div>
+        <div class="admin-actions">
+          <a href="/admin" class="btn btn-back">&larr; 返回</a>
+        </div>
+      </div>
 
-        <div class="settings-group">
-          <h3 class="settings-heading">基本信息</h3>
+      <!-- 加载失败提示：.alert 默认隐藏，.alert-error 才显示 -->
+      <div class="alert" id="load-error" role="alert" aria-live="polite"></div>
 
-          <div class="field">
-            <label for="companyName">企业名称</label>
-            <input type="text" id="companyName" name="companyName" placeholder="请输入企业名称">
-          </div>
+      <div class="settings-card">
+        <form id="settings-form">
+          <input type="hidden" id="siteTheme" name="siteTheme" value="default">
 
-          <div class="field">
-            <label for="description">网站描述</label>
-            <div class="field-row">
-              <textarea id="description" name="description" rows="3" placeholder="简短描述您的网站"></textarea>
-              <button type="button" class="btn-accent" onclick="regenerateDescription()">AI优化</button>
+          <div class="settings-group">
+            <h3 class="settings-heading">Logo 设置</h3>
+
+            <div class="field">
+              <label for="logo-input">上传 Logo</label>
+              <div class="logo-area">
+                <div class="logo-thumb" id="logo-preview">
+                  <span class="empty-text">暂无Logo</span>
+                </div>
+                <div>
+                  <button type="button" class="btn-primary" id="btn-pick-logo">选择图片</button>
+                  <p class="field-hint">建议尺寸: 200x60 像素</p>
+                </div>
+              </div>
+              <input type="file" id="logo-input" accept="image/*" class="sr-only">
             </div>
           </div>
 
-          <div class="field">
-            <label for="adminEmail">管理员邮箱</label>
-            <input type="email" id="adminEmail" name="adminEmail" placeholder="用于接收订单通知邮件">
-            <p class="field-hint">管理员将收到新订单和支付完成的通知邮件</p>
-          </div>
-        </div>
+          <div class="settings-group">
+            <h3 class="settings-heading">基本信息</h3>
 
-        <div class="settings-group">
-          <h3 class="settings-heading">主题设置</h3>
-          <div class="theme-grid" id="themePreview">
-            <div class="theme-card active" data-theme="default" onclick="selectTheme('default')">
+            <div class="field">
+              <label for="companyName">企业名称</label>
+              <input type="text" id="companyName" name="companyName" placeholder="请输入企业名称">
+            </div>
+
+            <div class="field">
+              <label for="description">网站描述</label>
+              <div class="field-row">
+                <textarea id="description" name="description" rows="3" placeholder="简短描述您的网站"></textarea>
+                <button type="button" class="btn-accent" id="btn-ai-optimize">AI优化</button>
+              </div>
+              <p class="field-hint">AI 优化需要先在「AI 设置」里启用 AI 功能并配置 API Key。</p>
+            </div>
+
+            <div class="field">
+              <label for="adminEmail">管理员邮箱</label>
+              <input type="email" id="adminEmail" name="adminEmail" placeholder="用于接收订单通知邮件">
+              <p class="field-hint">管理员将收到新订单和支付完成的通知邮件</p>
+            </div>
+          </div>
+
+          <div class="settings-group">
+            <h3 class="settings-heading">主题设置</h3>
+            <p class="field-hint">站点前台主题。选中后点击下方「保存设置」才会生效。</p>
+            <div class="theme-grid" id="themePreview" role="group" aria-label="站点主题">
               <!-- 取色样本：这里必须写死「系统默认」主题自己的颜色。
                    不能用 var(--primary) —— 它解析的是当前生效主题，
                    站点当前是 minimal 时这个卡片会预览成黑色，与实际主题不符。
                    其余 9 张卡片同理，各自写死自己的主题色。 -->
-              <div class="theme-swatch" style="background: linear-gradient(135deg, #133c8a 0%, #0a2644 100%);"></div>
-              <span class="theme-label">系统默认</span>
-            </div>
-            <div class="theme-card" data-theme="minimal" onclick="selectTheme('minimal')">
-              <div class="theme-swatch" style="background: linear-gradient(135deg, #000000 0%, #333333 100%);"></div>
-              <span class="theme-label">硬核极简</span>
-            </div>
-            <div class="theme-card" data-theme="soft" onclick="selectTheme('soft')">
-              <div class="theme-swatch" style="background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);"></div>
-              <span class="theme-label">柔和科技</span>
-            </div>
-            <div class="theme-card" data-theme="glass" onclick="selectTheme('glass')">
-              <div class="theme-swatch" style="background: linear-gradient(135deg, rgba(139,92,246,0.6) 0%, rgba(255,255,255,0.3) 100%); backdrop-filter: blur(10px);"></div>
-              <span class="theme-label">玻璃��感</span>
-            </div>
-            <div class="theme-card" data-theme="bento" onclick="selectTheme('bento')">
-              <div class="theme-swatch" style="background: linear-gradient(135deg, #0071e3 0%, #00c7ff 100%);"></div>
-              <span class="theme-label">Bento风格</span>
-            </div>
-            <div class="theme-card" data-theme="dark" onclick="selectTheme('dark')">
-              <div class="theme-swatch" style="background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);"></div>
-              <span class="theme-label">深邃暗夜</span>
-            </div>
-            <div class="theme-card" data-theme="warm" onclick="selectTheme('warm')">
-              <div class="theme-swatch" style="background: linear-gradient(135deg, #f97316 0%, #fbbf24 100%);"></div>
-              <span class="theme-label">暖阳秋日</span>
-            </div>
-            <div class="theme-card" data-theme="cyber" onclick="selectTheme('cyber')">
-              <div class="theme-swatch" style="background: linear-gradient(135deg, #06ffa5 0%, #00d4ff 100%);"></div>
-              <span class="theme-label">赛博霓虹</span>
-            </div>
-            <div class="theme-card" data-theme="editorial" onclick="selectTheme('editorial')">
-              <div class="theme-swatch" style="background: linear-gradient(135deg, #1c1917 0%, #44403c 100%);"></div>
-              <span class="theme-label">杂志风格</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="settings-group">
-          <h3 class="settings-heading">外观（后台 UI 主题）</h3>
-          <p style="color: var(--admin-text-secondary); font-size: var(--admin-font-size-sm); margin-bottom: 14px;">
-            选择后台界面的视觉风格。明暗模式可独立控制。
-          </p>
-
-          <div class="field">
-            <label>主题风格</label>
-            <div class="theme-cards">
-              <div class="theme-card" data-theme="b" onclick="setAdminTheme('b')">
-                <div class="theme-thumb" style="background:#fff">
-                  <div class="theme-thumb-sidebar" style="background:#f6f8fa;border-right:1px solid #d0d7de"></div>
-                  <div class="theme-thumb-main" style="background:#fff"></div>
-                </div>
-                <div class="theme-card-name">GitHub 风</div>
-                <div class="theme-card-desc">信息密集 · 多列高效</div>
+              <div class="theme-card site-theme-card" role="button" tabindex="0" aria-pressed="false" data-theme="default">
+                <div class="theme-swatch" style="background: linear-gradient(135deg, #133c8a 0%, #0a2644 100%);"></div>
+                <span class="theme-label">系统默认</span>
               </div>
-              <div class="theme-card" data-theme="c" onclick="setAdminTheme('c')">
-                <div class="theme-thumb" style="background:#f6f9fc">
-                  <div class="theme-thumb-sidebar" style="background:#fff;border-right:1px solid #e3e8ee"></div>
-                  <div class="theme-thumb-main" style="background:#f6f9fc"></div>
-                </div>
-                <div class="theme-card-name">Stripe 风</div>
-                <div class="theme-card-desc">商务留白 · 决策仪表盘</div>
+              <div class="theme-card site-theme-card" role="button" tabindex="0" aria-pressed="false" data-theme="minimal">
+                <div class="theme-swatch" style="background: linear-gradient(135deg, #000000 0%, #333333 100%);"></div>
+                <span class="theme-label">硬核极简</span>
               </div>
-              <div class="theme-card" data-theme="d" onclick="setAdminTheme('d')">
-                <div class="theme-thumb" style="background:#f0f2f5">
-                  <div class="theme-thumb-sidebar" style="background:#001529"></div>
-                  <div class="theme-thumb-main" style="background:#f0f2f5"></div>
-                </div>
-                <div class="theme-card-name">Ant Design Pro 风</div>
-                <div class="theme-card-desc">企业级 · 多模块管理</div>
+              <div class="theme-card site-theme-card" role="button" tabindex="0" aria-pressed="false" data-theme="soft">
+                <div class="theme-swatch" style="background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);"></div>
+                <span class="theme-label">柔和科技</span>
+              </div>
+              <div class="theme-card site-theme-card" role="button" tabindex="0" aria-pressed="false" data-theme="glass">
+                <div class="theme-swatch" style="background: linear-gradient(135deg, rgba(139,92,246,0.6) 0%, rgba(255,255,255,0.3) 100%); backdrop-filter: blur(10px);"></div>
+                <span class="theme-label">玻璃质感</span>
+              </div>
+              <div class="theme-card site-theme-card" role="button" tabindex="0" aria-pressed="false" data-theme="bento">
+                <div class="theme-swatch" style="background: linear-gradient(135deg, #0071e3 0%, #00c7ff 100%);"></div>
+                <span class="theme-label">Bento风格</span>
+              </div>
+              <div class="theme-card site-theme-card" role="button" tabindex="0" aria-pressed="false" data-theme="dark">
+                <div class="theme-swatch" style="background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);"></div>
+                <span class="theme-label">深邃暗夜</span>
+              </div>
+              <div class="theme-card site-theme-card" role="button" tabindex="0" aria-pressed="false" data-theme="warm">
+                <div class="theme-swatch" style="background: linear-gradient(135deg, #f97316 0%, #fbbf24 100%);"></div>
+                <span class="theme-label">暖阳秋日</span>
+              </div>
+              <div class="theme-card site-theme-card" role="button" tabindex="0" aria-pressed="false" data-theme="cyber">
+                <div class="theme-swatch" style="background: linear-gradient(135deg, #06ffa5 0%, #00d4ff 100%);"></div>
+                <span class="theme-label">赛博霓虹</span>
+              </div>
+              <div class="theme-card site-theme-card" role="button" tabindex="0" aria-pressed="false" data-theme="editorial">
+                <div class="theme-swatch" style="background: linear-gradient(135deg, #1c1917 0%, #44403c 100%);"></div>
+                <span class="theme-label">杂志风格</span>
               </div>
             </div>
           </div>
 
-          <div class="field">
-            <label>明暗模式</label>
-            <div class="dark-toggle">
-              <input type="checkbox" id="dark-mode-toggle" onchange="setAdminDarkMode(this.checked)">
-              <label for="dark-mode-toggle" style="cursor:pointer">启用暗黑模式</label>
+          <div class="settings-group">
+            <h3 class="settings-heading">外观（后台 UI 主题）</h3>
+            <p class="field-hint">
+              选择后台界面的视觉风格。明暗模式可独立控制，切换后立即生效。
+            </p>
+
+            <!--
+              后台主题卡由 /js/admin-theme.js 统一维护（class 必须带 admin-theme-card，
+              否则 admin-theme.js 的 syncThemeCards 抓不到，选中态会串到站点主题卡上）。
+            -->
+            <div class="field" role="group" aria-labelledby="admin-theme-label">
+              <div class="settings-heading" id="admin-theme-label">主题风格</div>
+              <div class="theme-cards">
+                <div class="theme-card admin-theme-card" role="button" tabindex="0" aria-pressed="false" data-admin-theme="b">
+                  <div class="theme-thumb" style="background:#fff">
+                    <div class="theme-thumb-sidebar" style="background:#f6f8fa;border-right:1px solid #d0d7de"></div>
+                    <div class="theme-thumb-main" style="background:#fff"></div>
+                  </div>
+                  <div class="theme-card-name">GitHub 风</div>
+                  <div class="theme-card-desc">信息密集 · 多列高效</div>
+                </div>
+                <div class="theme-card admin-theme-card" role="button" tabindex="0" aria-pressed="false" data-admin-theme="c">
+                  <div class="theme-thumb" style="background:#f6f9fc">
+                    <div class="theme-thumb-sidebar" style="background:#fff;border-right:1px solid #e3e8ee"></div>
+                    <div class="theme-thumb-main" style="background:#f6f9fc"></div>
+                  </div>
+                  <div class="theme-card-name">Stripe 风</div>
+                  <div class="theme-card-desc">商务留白 · 决策仪表盘</div>
+                </div>
+                <div class="theme-card admin-theme-card" role="button" tabindex="0" aria-pressed="false" data-admin-theme="d">
+                  <div class="theme-thumb" style="background:#f0f2f5">
+                    <div class="theme-thumb-sidebar" style="background:#001529"></div>
+                    <div class="theme-thumb-main" style="background:#f0f2f5"></div>
+                  </div>
+                  <div class="theme-card-name">Ant Design Pro 风</div>
+                  <div class="theme-card-desc">企业级 · 多模块管理</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="field" role="group" aria-labelledby="dark-mode-label">
+              <div class="settings-heading" id="dark-mode-label">明暗模式</div>
+              <div class="dark-toggle">
+                <input type="checkbox" id="dark-mode-toggle">
+                <label for="dark-mode-toggle">启用暗黑模式</label>
+              </div>
             </div>
           </div>
-        </div>
 
-        <div class="form-actions-bar">
-          <button type="submit" class="btn-primary">保存设置</button>
-        </div>
-      </form>
-    </div>
-    <div class="form-actions-back">
-      <a href="/admin-product" class="link-back">&larr; 返回</a>
-    </div>
-  </main></div>
+          <div class="form-actions-bar">
+            <button type="submit" class="btn-primary" id="btn-save-settings" disabled>保存设置</button>
+          </div>
+        </form>
+      </div>
+    </main>
+  </div>
 
   <script>
-    // 转义统一走 SafeHtml：原来的实现（div.textContent → innerHTML）只转义
-    // & < >，不转义引号，被拼进属性时会形同虚设。
-    function escapeHtml(text) {
-      return SafeHtml.escapeHtml(text);
-    }
+    (function () {
+      'use strict';
 
-    async function loadSettings() {
-      try {
-        const response = await fetch('/api/settings', { credentials: 'include' });
-        if (!response.ok) {
-          if (response.status === 401) {
-            window.location.href = '/login';
-            return;
-          }
-          throw new Error('请求失败: ' + response.status);
-        }
-        const settings = await response.json();
+      /** 站点主题的兜底值（隐藏域、卡片硬编码、加载回填三处必须一致）。 */
+      const DEFAULT_SITE_THEME = 'default';
 
-        document.getElementById('companyName').value = settings.companyName || '';
-        document.getElementById('description').value = settings.description || '';
-        document.getElementById('adminEmail').value = settings.adminEmail || '';
-        document.getElementById('siteTheme').value = settings.siteTheme || 'minimal';
+      const form = document.getElementById('settings-form');
+      const saveButton = document.getElementById('btn-save-settings');
+      const loadErrorBox = document.getElementById('load-error');
+      const siteThemeInput = document.getElementById('siteTheme');
 
-        // Logo 地址：服务端（lib/settings-policy.js）已按白名单过滤并净化过，
-        // 这里再过一次前端白名单 —— 双保险，避免任何一条新写路径漏掉。
-        const logoUrl = SafeHtml.safeImageUrl(settings.logo);
-
-        if (logoUrl) {
-          document.getElementById('logo-preview').innerHTML =
-            '<img src="' + escapeHtml(logoUrl) + '?t=' + Date.now() + '" alt="Logo">';
-        }
-
-        if (settings.companyName) {
-          document.getElementById('header-logo-text').textContent = ' ' + settings.companyName + ' 管理后台';
-          document.title = settings.companyName + ' - 网站设置';
-        }
-
-        if (logoUrl) {
-          document.getElementById('header-logo-icon').outerHTML =
-            '<img src="' + escapeHtml(logoUrl) + '?t=' + Date.now() + '" alt="Logo" id="header-logo-icon" style="height:40px;width:auto;">';
-        }
-
-        if (settings.siteTheme) {
-          document.documentElement.setAttribute('data-theme', settings.siteTheme);
-        }
-      } catch (error) {
-        console.error('Error loading settings:', error);
+      /**
+       * HTML 转义 —— 统一走 SafeHtml（public/js/safe-html.js），那里是唯一事实来源。
+       */
+      function escapeHtml(text) {
+        return SafeHtml.escapeHtml(text);
       }
-    }
 
-    document.getElementById('settings-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-
-      const companyName = document.getElementById('companyName').value;
-      const description = document.getElementById('description').value;
-      const adminEmail = document.getElementById('adminEmail').value;
-      const siteTheme = document.getElementById('siteTheme') ? document.getElementById('siteTheme').value : 'default';
-
-      try {
-        const response = await fetch('/api/settings', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ companyName, description, adminEmail, siteTheme }),
-          credentials: 'include'
-        });
-
-        if (!response.ok) {
-          if (response.status === 401) {
-            window.location.href = '/login';
-            return;
-          }
-          const data = await response.json();
-          showMessage(data.error || '保存失败', 'error');
-          return;
-        }
-        const data = await response.json();
-        showMessage('设置保存成功', 'success');
-      } catch (error) {
-        console.error('Save error:', error);
-        showMessage('保存失败', 'error');
-      }
-    });
-
-    function showMessage(text, type) {
-      const msg = document.getElementById('message');
-      msg.textContent = text;
-      msg.className = 'alert alert-' + type;
-      msg.style.display = 'block';
-      setTimeout(() => msg.style.display = 'none', 5000);
-    }
-
-    function selectTheme(theme) {
-      document.querySelectorAll('.theme-card').forEach(card => {
-        card.classList.remove('active');
-        if (card.dataset.theme === theme) {
-          card.classList.add('active');
-        }
-      });
-      document.documentElement.setAttribute('data-theme', theme);
-      document.getElementById('siteTheme').value = theme;
-    }
-
-    document.getElementById('logo-input').addEventListener('change', async (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-
-      const formData = new FormData();
-      formData.append('logo', file);
-
-      try {
-        const response = await fetch('/api/upload-logo', {
-          method: 'POST',
-          body: formData,
-          credentials: 'include'
-        });
-
-        if (!response.ok) {
-          if (response.status === 401) {
-            window.location.href = '/login';
-            return;
-          }
-          const data = await response.json();
-          showMessage(data.error || '上传失败', 'error');
-          return;
-        }
-        const data = await response.json();
-        const uploadedLogoUrl = SafeHtml.safeImageUrl(data.logo);
-        if (uploadedLogoUrl) {
-          document.getElementById('logo-preview').innerHTML =
-            '<img src="' + escapeHtml(uploadedLogoUrl) + '?t=' + Date.now() + '" alt="Logo">';
-        }
-        showMessage('Logo上传成功', 'success');
-      } catch (error) {
-        console.error('Upload error:', error);
-        showMessage('上传失败', 'error');
-      }
-    });
-
-    async function regenerateDescription() {
-      const descriptionEl = document.getElementById('description');
-      const currentText = descriptionEl.value;
-
-      try {
-        const response = await fetch('/api/ai/generate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify({ text: currentText, type: 'website_description' })
-        });
-
-        if (!response.ok) {
-          if (response.status === 401) {
-            window.location.href = '/login';
-            return;
-          }
-          const data = await response.json();
-          showMessage(data.error || 'AI生成失败', 'error');
-          return;
-        }
-        const data = await response.json();
-        if (data.success) {
-          descriptionEl.value = data.text;
-          showMessage('AI优化成功', 'success');
+      /** 渲染页面级错误条（.alert 默认隐藏，.alert-error 才显示）。 */
+      function setLoadError(message) {
+        if (!loadErrorBox) return;
+        if (message) {
+          loadErrorBox.className = 'alert alert-error';
+          loadErrorBox.textContent = message;
         } else {
-          showMessage(data.error || 'AI生成失败', 'error');
+          loadErrorBox.className = 'alert';
+          loadErrorBox.textContent = '';
         }
-      } catch (error) {
-        console.error('AI error:', error);
-        showMessage('AI生成失败', 'error');
       }
-    }
 
-    document.addEventListener('DOMContentLoaded', () => {
-      loadSettings();
-    });
+      /**
+       * 选中站点主题。
+       *
+       * 只操作 .site-theme-card —— 页面上同时有站点主题卡和后台主题卡，
+       * 以前统一 querySelectorAll('.theme-card') 会把后台主题卡的选中态抢走，
+       * 并把站点主题的 .selected 误加到后台主题卡上。
+       *
+       * 注意：这里**不能**再把站点主题写到 <html data-theme> 上：
+       * 后台主题（b/c/d）也用同一个属性，写了会把后台主题覆盖掉。
+       */
+      function selectTheme(theme) {
+        const value = theme || DEFAULT_SITE_THEME;
+        document.querySelectorAll('.site-theme-card').forEach((card) => {
+          const active = card.dataset.theme === value;
+          card.classList.toggle('active', active);
+          card.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+        if (siteThemeInput) siteThemeInput.value = value;
+      }
 
-    // Sync theme/dark mode UI to current state after settings load
-    function syncAppearanceUI() {
-      const theme = document.documentElement.getAttribute('data-theme') || 'b';
-      document.querySelectorAll('.theme-card').forEach(card => {
-        card.classList.toggle('selected', card.dataset.theme === theme);
+      /** 站点主题卡：鼠标 + 键盘都能操作。 */
+      function bindSiteThemeCards() {
+        const container = document.getElementById('themePreview');
+        if (!container) return;
+
+        container.addEventListener('click', (event) => {
+          const card = event.target.closest('.site-theme-card');
+          if (!card) return;
+          selectTheme(card.dataset.theme);
+        });
+
+        container.addEventListener('keydown', (event) => {
+          if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Spacebar') return;
+          const card = event.target.closest('.site-theme-card');
+          if (!card) return;
+          event.preventDefault();
+          selectTheme(card.dataset.theme);
+        });
+      }
+
+      /** 后台主题卡：选中态交给 AdminTheme.syncThemeCards 维护。 */
+      function bindAdminThemeCards() {
+        document.querySelectorAll('.admin-theme-card').forEach((card) => {
+          const apply = async () => {
+            const theme = card.dataset.adminTheme;
+            if (!theme || !window.AdminTheme) return;
+            const ok = await window.AdminTheme.setTheme(theme);
+            if (ok) AdminCore.toast('后台主题已切换', 'success');
+          };
+          card.addEventListener('click', apply);
+          card.addEventListener('keydown', (event) => {
+            if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Spacebar') return;
+            event.preventDefault();
+            apply();
+          });
+        });
+      }
+
+      /** 明暗模式开关。 */
+      function bindDarkModeToggle() {
+        const toggle = document.getElementById('dark-mode-toggle');
+        if (!toggle) return;
+        toggle.addEventListener('change', async () => {
+          if (!window.AdminTheme) {
+            toggle.checked = !toggle.checked;
+            return;
+          }
+          const ok = await window.AdminTheme.setDarkMode(toggle.checked);
+          if (!ok) {
+            // 切换失败时把开关拨回去，避免界面与实际状态不一致
+            toggle.checked = !toggle.checked;
+          }
+        });
+      }
+
+      /**
+       * 同步「外观」区域 UI。
+       *
+       * 必须等 admin-theme.js 初始化完成（AdminTheme.ready），
+       * 否则读到的是默认的 b/light，而不是服务端保存的主题 —— 以前用
+       * setTimeout(…, 300) 去猜时间，是竞态。
+       */
+      async function syncAppearanceUI() {
+        if (!window.AdminTheme) {
+          console.error('[settings] admin-theme.js 未加载，后台主题切换不可用');
+          return;
+        }
+        try {
+          await window.AdminTheme.ready;
+        } catch (error) {
+          console.error('[settings] 等待后台主题初始化失败:', error);
+        }
+        const theme = document.documentElement.getAttribute('data-theme') || 'b';
+        window.AdminTheme.syncThemeCards(theme);
+        const darkMode = document.documentElement.getAttribute('data-mode') === 'dark';
+        const toggle = document.getElementById('dark-mode-toggle');
+        if (toggle) toggle.checked = darkMode;
+      }
+
+      /**
+       * 加载设置。
+       *
+       * 加载失败时必须禁用提交按钮：否则表单保持全空，
+       * 管理员一点「保存」就会用空值覆盖线上的企业名称/描述/邮箱。
+       */
+      async function loadSettings() {
+        try {
+          const settings = await AdminCore.api('/api/settings');
+
+          document.getElementById('companyName').value = settings.companyName || '';
+          document.getElementById('description').value = settings.description || '';
+          document.getElementById('adminEmail').value = settings.adminEmail || '';
+
+          // 站点主题：回填并同步卡片高亮（以前从未调用 selectTheme，
+          // 已保存为 cyber 时界面仍高亮「系统默认」）。
+          selectTheme(settings.siteTheme || DEFAULT_SITE_THEME);
+
+          // Logo 地址：服务端（lib/settings-policy.js）已按白名单过滤并净化过，
+          // 这里再过一次前端白名单 —— 双保险，避免任何一条新写路径漏掉。
+          const logoUrl = SafeHtml.safeImageUrl(settings.logo);
+          if (logoUrl) {
+            document.getElementById('logo-preview').innerHTML =
+              '<img src="' + escapeHtml(logoUrl) + '?t=' + Date.now() + '" alt="Logo">';
+          }
+
+          setLoadError('');
+          if (saveButton) saveButton.disabled = false;
+        } catch (error) {
+          console.error('[settings] 加载设置失败:', error);
+          setLoadError('设置加载失败：' + error.message + '（为避免用空值覆盖线上配置，保存按钮已禁用，请刷新重试）');
+          if (saveButton) saveButton.disabled = true;
+        }
+      }
+
+      /** 保存设置 */
+      async function saveSettings() {
+        const companyName = document.getElementById('companyName').value;
+        const description = document.getElementById('description').value;
+        const adminEmail = document.getElementById('adminEmail').value;
+        const siteTheme = siteThemeInput ? siteThemeInput.value : DEFAULT_SITE_THEME;
+
+        try {
+          await AdminCore.api('/api/settings', {
+            method: 'PUT',
+            body: { companyName, description, adminEmail, siteTheme }
+          });
+          AdminCore.toast('设置保存成功', 'success');
+          await loadSettings();
+        } catch (error) {
+          console.error('[settings] 保存失败:', error);
+          AdminCore.toast('保存失败：' + error.message, 'error');
+        }
+      }
+
+      /** 选择 Logo 文件 */
+      function bindLogoPicker() {
+        const button = document.getElementById('btn-pick-logo');
+        const input = document.getElementById('logo-input');
+        if (!button || !input) return;
+
+        button.addEventListener('click', () => input.click());
+
+        input.addEventListener('change', async () => {
+          const file = input.files && input.files[0];
+          if (!file) return;
+
+          await AdminCore.withBusy(button, async () => {
+            const formData = new FormData();
+            formData.append('logo', file);
+            try {
+              const data = await AdminCore.api('/api/upload-logo', {
+                method: 'POST',
+                body: formData
+              });
+              const uploadedLogoUrl = SafeHtml.safeImageUrl(data.logo);
+              if (uploadedLogoUrl) {
+                document.getElementById('logo-preview').innerHTML =
+                  '<img src="' + escapeHtml(uploadedLogoUrl) + '?t=' + Date.now() + '" alt="Logo">';
+              }
+              AdminCore.toast('Logo上传成功', 'success');
+            } catch (error) {
+              console.error('[settings] Logo 上传失败:', error);
+              AdminCore.toast('上传失败：' + error.message, 'error');
+            } finally {
+              input.value = '';
+            }
+          }, '上传中...');
+        });
+      }
+
+      /** AI 优化网站描述 */
+      function bindAiOptimize() {
+        const button = document.getElementById('btn-ai-optimize');
+        const descriptionEl = document.getElementById('description');
+        if (!button || !descriptionEl) return;
+
+        button.addEventListener('click', async () => {
+          const currentText = descriptionEl.value.trim();
+          if (!currentText) {
+            AdminCore.toast('请先填写网站描述，再使用 AI 优化', 'warn');
+            descriptionEl.focus();
+            return;
+          }
+
+          await AdminCore.withBusy(button, async () => {
+            try {
+              const data = await AdminCore.api('/api/ai/generate', {
+                method: 'POST',
+                body: { text: currentText, type: 'website_description' }
+              });
+              if (data && data.success && data.text) {
+                descriptionEl.value = data.text;
+                AdminCore.toast('AI优化成功', 'success');
+              } else {
+                AdminCore.toast((data && data.error) || 'AI生成失败', 'error');
+              }
+            } catch (error) {
+              console.error('[settings] AI 优化失败:', error);
+              AdminCore.toast('AI生成失败：' + error.message, 'error');
+            }
+          }, '生成中...');
+        });
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        bindSiteThemeCards();
+        bindAdminThemeCards();
+        bindDarkModeToggle();
+        bindLogoPicker();
+        bindAiOptimize();
+
+        if (form) {
+          form.addEventListener('submit', (event) => {
+            event.preventDefault();
+            if (saveButton && saveButton.disabled) {
+              AdminCore.toast('设置尚未加载完成，无法保存', 'error');
+              return;
+            }
+            AdminCore.withBusy(saveButton, () => saveSettings(), '保存中...');
+          });
+        }
+
+        syncAppearanceUI();
+        loadSettings();
       });
-      const darkMode = document.documentElement.getAttribute('data-mode') === 'dark';
-      const toggle = document.getElementById('dark-mode-toggle');
-      if (toggle) toggle.checked = darkMode;
-    }
-    // Wait for admin-theme.js to set data-theme/data-mode
-    setTimeout(syncAppearanceUI, 300);
+    })();
   </script>
-  <script src="/js/admin-theme.js" defer></script>
-  <script src="/js/lucide-icons.js"></script>
-  <script src="/js/admin-sidebar.js?v=20260622-2300" defer></script>
+  <script src="/js/admin-theme.js?v=20261222c" defer></script>
+  <script src="/js/lucide-icons.js?v=20261222c"></script>
+  <script src="/js/admin-sidebar.js?v=20261222c" defer></script>
 </body>
 </html>

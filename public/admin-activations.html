@@ -7,274 +7,475 @@
   <link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/themes/theme-variables.css">
-  <link rel="stylesheet" href="/css/pages/admin.css?v=20260623-1503">
-  <link rel="stylesheet" href="/css/admin-theme.css?v=20260623-1503">
-  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20260622-1700">
+  <link rel="stylesheet" href="/css/pages/admin.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-theme.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20261222b">
   <!-- 安全渲染工具：转义 / 地址白名单的唯一事实来源（public/js/safe-html.js） -->
-  <script src="/js/safe-html.js?v=1"></script>
+  <script src="/js/safe-html.js?v=20261222c"></script>
+  <script src="/js/toast.js?v=20261222c"></script>
+  <script src="/js/admin-core.js?v=20261222c"></script>
 </head>
 <body>
   <div class="admin-layout">
     <main class="admin-main">
       <div class="page-header">
-        <h1>激活管理</h1>
+        <div>
+          <h1>激活管理</h1>
+          <p class="page-desc">按页加载激活记录（每页 50 条）；搜索与统计口径为当前页数据。</p>
+        </div>
       </div>
-
-      <div class="message" id="message"></div>
 
       <div class="stats-grid">
         <div class="stat-card">
-          <div class="number" id="total-activations">0</div>
+          <div class="number" id="total-activations">—</div>
           <div class="label">总激活数</div>
         </div>
         <div class="stat-card">
-          <div class="number" id="active-count">0</div>
+          <div class="number" id="active-count">—</div>
           <div class="label">有效激活</div>
         </div>
         <div class="stat-card">
-          <div class="number" id="expiring-count">0</div>
-          <div class="label">即将过期</div>
+          <div class="number" id="expiring-count">—</div>
+          <div class="label">即将过期（7 天内）</div>
         </div>
         <div class="stat-card">
-          <div class="number" id="expired-count">0</div>
+          <div class="number" id="expired-count">—</div>
           <div class="label">已过期</div>
         </div>
       </div>
 
       <div class="card">
         <div class="search-box">
-          <input type="text" id="search-input" placeholder="搜索MAC地址、软件名称或邮箱...">
+          <label class="sr-only" for="search-input">按 MAC 地址、软件名称或用户邮箱搜索</label>
+          <input type="text" id="search-input" placeholder="搜索当前页的MAC地址、软件名称或邮箱..." autocomplete="off">
         </div>
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>MAC地址</th>
-              <th>软件</th>
-              <th>用户邮箱</th>
-              <th>状态</th>
-              <th>剩余天数</th>
-              <th>操作</th>
-            </tr>
-          </thead>
-          <tbody id="activations-tbody">
-            <tr><td colspan="7" class="empty-state">加载中...</td></tr>
-          </tbody>
-        </table>
+        <div class="table-container">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">ID</th>
+                <th scope="col">MAC地址</th>
+                <th scope="col">软件</th>
+                <th scope="col">用户邮箱</th>
+                <th scope="col">状态</th>
+                <th scope="col">剩余天数</th>
+                <th scope="col">操作</th>
+              </tr>
+            </thead>
+            <tbody id="activations-tbody">
+              <tr><td colspan="7" class="loading-state">加载中...</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pagination">
+          <button type="button" id="prev-page">上一页</button>
+          <span id="page-info">第 1 页</span>
+          <button type="button" id="next-page">下一页</button>
+        </div>
       </div>
     </main>
   </div>
 
-  <!-- Modal -->
-  <div class="modal" id="detail-modal">
-    <div class="modal-content">
-      <button class="modal-close" onclick="closeModal()">&times;</button>
-      <h3 id="modal-title">激活详情</h3>
+  <!-- 详情弹窗 -->
+  <div class="modal-backdrop" id="detail-modal" hidden>
+    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1">
+      <h3 id="modal-title"><span id="modal-title-text">激活详情</span>
+        <button type="button" class="modal-close" id="modal-close" aria-label="关闭激活详情">&times;</button>
+      </h3>
       <div id="modal-content"></div>
     </div>
   </div>
 
   <script>
-    let activations = [];
+    /**
+     * 激活管理（管理员）。
+     *
+     * 关键点：
+     * - 邮箱字段兼容：接口历史上返回的是 email，新版补了 userEmail 别名，
+     *   页面统一用 `act.userEmail || act.email` 取值，否则「用户邮箱」列永远是「-」、
+     *   按邮箱搜索永远无结果。
+     * - 到期时间以接口权威值 orderInfo.calculatedExpireDate / orderInfo.remainingDays 为准。
+     *   旧代码自己用 expireDate 算，而 expire_date 为 NULL 时 new Date(null) = 1970，
+     *   结果所有记录都被误判成「已过期」。
+     * - 显式传 limit / offset，避免服务端默认 100 条被静默截断。
+     */
+    (function () {
+      'use strict';
 
-    async function loadSettings() {
-      try {
-        const response = await fetch('/api/settings', { credentials: 'include' });
-        if (!response.ok && response.status === 401) {
-          window.location.href = '/login';
+      var PAGE_SIZE = 50;
+
+      var state = {
+        items: [],
+        total: null,      // 后端提供 total 时才有值
+        offset: 0,
+        keyword: ''
+      };
+
+      var tbody = document.getElementById('activations-tbody');
+      var modal = document.getElementById('detail-modal');
+      var lastFocused = null;
+
+      function escapeHtml(value) {
+        return SafeHtml.escapeHtml(value);
+      }
+
+      function parseDate(value) {
+        if (!value) return null;
+        var date = new Date(value);
+        if (isNaN(date.getTime())) return null;
+        return date;
+      }
+
+      function formatDate(value) {
+        var date = parseDate(value);
+        if (!date) return '-';
+        return date.toLocaleString('zh-CN');
+      }
+
+      /** 取激活记录里的邮箱（兼容 userEmail / email 两个字段名）。 */
+      function getEmail(activation) {
+        return activation.userEmail || activation.email || '';
+      }
+
+      /**
+       * 统一的到期信息：以接口给的 calculatedExpireDate / remainingDays 为准。
+       *
+       * 注意：接口在「关联不到订单」时的兜底分支里会给出 remainingDays = 0
+       * 且 calculatedExpireDate = null —— 那表示「到期时间未知」，不是「已过期」。
+       * 所以只有在真的拿到到期日（或 isExpired 明确为 true）时才认定剩余天数。
+       */
+      function getExpiryInfo(activation) {
+        var info = activation.orderInfo || {};
+        var expireDate = parseDate(info.calculatedExpireDate) || parseDate(activation.expireDate);
+        var remaining = null;
+
+        if (expireDate) {
+          if (info.remainingDays !== null && info.remainingDays !== undefined && isFinite(Number(info.remainingDays))) {
+            remaining = Number(info.remainingDays);
+          } else {
+            remaining = Math.ceil((expireDate.getTime() - Date.now()) / 86400000);
+          }
+        } else if (info.isExpired === true) {
+          remaining = 0;
+        }
+
+        return {
+          remaining: remaining,
+          expireText: formatDate(info.calculatedExpireDate || activation.expireDate)
+        };
+      }
+
+      function getStatusBadge(activation, expiry) {
+        var status = String(activation.status || '').toLowerCase();
+        if (status === 'blocked') return '<span class="badge badge-danger">已封禁</span>';
+        if (status === 'inactive') return '<span class="badge badge-neutral">已停用</span>';
+        if (expiry.remaining === null) return '<span class="badge badge-neutral">状态未知</span>';
+        if (expiry.remaining <= 0) return '<span class="badge badge-danger">已过期</span>';
+        if (expiry.remaining <= 7) return '<span class="badge badge-warning">即将过期</span>';
+        return '<span class="badge badge-success">有效</span>';
+      }
+
+      function getRemainingText(expiry) {
+        if (expiry.remaining === null) return '未知';
+        if (expiry.remaining <= 0) return '已过期';
+        return expiry.remaining + ' 天';
+      }
+
+      function getFilteredItems() {
+        var keyword = state.keyword.trim().toLowerCase();
+        if (!keyword) return state.items;
+        return state.items.filter(function (activation) {
+          var email = getEmail(activation);
+          var mac = activation.macAddress ? String(activation.macAddress) : '';
+          var software = activation.softwareName ? String(activation.softwareName) : '';
+          var user = activation.userName ? String(activation.userName) : '';
+          return mac.toLowerCase().indexOf(keyword) !== -1 ||
+                 software.toLowerCase().indexOf(keyword) !== -1 ||
+                 email.toLowerCase().indexOf(keyword) !== -1 ||
+                 user.toLowerCase().indexOf(keyword) !== -1;
+        });
+      }
+
+      function renderLoading() {
+        tbody.innerHTML = '<tr><td colspan="7" class="loading-state">加载中...</td></tr>';
+      }
+
+      function renderError(message) {
+        tbody.innerHTML =
+          '<tr><td colspan="7" class="empty-state error">加载失败：' + escapeHtml(message) +
+          ' <button type="button" class="btn btn-sm" data-action="retry">重试</button></td></tr>';
+      }
+
+      function renderEmpty() {
+        tbody.innerHTML =
+          '<tr><td colspan="7" class="empty-state">' +
+          (state.keyword ? '当前页没有匹配的激活记录' : '暂无激活记录') +
+          '</td></tr>';
+      }
+
+      function renderTable() {
+        var items = getFilteredItems();
+        if (!items.length) {
+          renderEmpty();
           return;
         }
-        const settings = await response.json();
-        if (settings.companyName) {
-          document.getElementById('header-logo-text').textContent = ' ' + settings.companyName + ' 管理后台';
-          document.title = settings.companyName + ' - 激活管理';
-        }
-        // Logo 地址先过白名单再转义 —— 管理员可控的字段不能直接拼进 HTML。
-        const logoUrl = SafeHtml.escapeHtml(SafeHtml.safeImageUrl(settings.logo));
-        if (logoUrl) {
-          document.getElementById('header-logo-icon').outerHTML =
-            '<img src="' + logoUrl + '?t=' + Date.now() + '" alt="Logo" id="header-logo-icon" style="height:40px;width:auto;">';
-        }
-      } catch (error) {
-        console.error('Error loading settings:', error);
+
+        tbody.innerHTML = items.map(function (activation) {
+          var expiry = getExpiryInfo(activation);
+          var email = getEmail(activation);
+          var mac = activation.macAddress ? String(activation.macAddress) : '-';
+
+          return '' +
+            '<tr>' +
+              '<td>' + escapeHtml(activation.id) + '</td>' +
+              '<td><span class="code-chip">' + escapeHtml(mac) + '</span></td>' +
+              '<td>' + escapeHtml(activation.softwareName || '-') + '</td>' +
+              '<td>' + escapeHtml(email || '-') + '</td>' +
+              '<td>' + getStatusBadge(activation, expiry) + '</td>' +
+              '<td>' + escapeHtml(getRemainingText(expiry)) + '</td>' +
+              '<td class="table-actions">' +
+                '<button type="button" class="btn btn-sm btn-view" data-action="detail" data-id="' +
+                  escapeHtml(activation.id) + '">详情</button>' +
+                '<button type="button" class="btn btn-sm btn-danger" data-action="delete" data-id="' +
+                  escapeHtml(activation.id) + '">删除</button>' +
+              '</td>' +
+            '</tr>';
+        }).join('');
       }
-    }
 
-    async function loadActivations() {
-      try {
-        const response = await fetch('/api/activations', { credentials: 'include' });
-        if (!response.ok && response.status === 401) {
-          window.location.href = '/login';
-          return;
+      function updateStats() {
+        var items = getFilteredItems();
+        var active = 0;
+        var expiring = 0;
+        var expired = 0;
+
+        items.forEach(function (activation) {
+          var expiry = getExpiryInfo(activation);
+          var status = String(activation.status || '').toLowerCase();
+          if (status === 'blocked' || status === 'inactive') return;
+
+          if (expiry.remaining === null) {
+            active += 1;
+          } else if (expiry.remaining <= 0) {
+            expired += 1;
+          } else if (expiry.remaining <= 7) {
+            expiring += 1;
+          } else {
+            active += 1;
+          }
+        });
+
+        document.getElementById('total-activations').textContent = String(items.length);
+        document.getElementById('active-count').textContent = String(active);
+        document.getElementById('expiring-count').textContent = String(expiring);
+        document.getElementById('expired-count').textContent = String(expired);
+      }
+
+      function resetStats() {
+        document.getElementById('total-activations').textContent = '—';
+        document.getElementById('active-count').textContent = '—';
+        document.getElementById('expiring-count').textContent = '—';
+        document.getElementById('expired-count').textContent = '—';
+      }
+
+      function renderPagination() {
+        var page = Math.floor(state.offset / PAGE_SIZE) + 1;
+        var info = document.getElementById('page-info');
+        var prev = document.getElementById('prev-page');
+        var next = document.getElementById('next-page');
+
+        if (state.total !== null) {
+          var totalPages = Math.max(1, Math.ceil(state.total / PAGE_SIZE));
+          info.textContent = '第 ' + page + ' / ' + totalPages + ' 页 · 共 ' + state.total + ' 条';
+          next.disabled = state.offset + PAGE_SIZE >= state.total;
+        } else {
+          // 接口目前只返回数组、不返回 total：只能显示本页条数
+          info.textContent = '第 ' + page + ' 页 · 本页 ' + state.items.length + ' 条';
+          next.disabled = state.items.length < PAGE_SIZE;
         }
-        activations = await response.json();
-        renderStats();
-        renderTable();
-      } catch (error) {
-        console.error('Error loading activations:', error);
-        document.getElementById('activations-tbody').innerHTML =
-          '<tr><td colspan="7" class="empty-state" style="color:#ef4444;">加载失败</td></tr>';
+        prev.disabled = state.offset <= 0;
       }
-    }
 
-    function renderStats() {
-      const total = activations.length;
-      const active = activations.filter(a => new Date(a.expireDate) > new Date()).length;
-      const expiring = activations.filter(a => {
-        const days = Math.ceil((new Date(a.expireDate) - new Date()) / (1000 * 60 * 60 * 24));
-        return days > 0 && days <= 7;
-      }).length;
-      const expired = activations.filter(a => new Date(a.expireDate) <= new Date()).length;
-      document.getElementById('total-activations').textContent = total;
-      document.getElementById('active-count').textContent = active;
-      document.getElementById('expiring-count').textContent = expiring;
-      document.getElementById('expired-count').textContent = expired;
-    }
+      async function loadActivations(allowStepBack) {
+        renderLoading();
+        try {
+          // withMeta：后端把总条数放在 X-Total-Count 响应头（响应体仍是数组，兼容旧调用方）
+          var meta = await AdminCore.api(
+            '/api/activations?limit=' + PAGE_SIZE + '&offset=' + state.offset,
+            { withMeta: true }
+          );
+          var data = meta.data;
 
-    function renderTable(data) {
-      const tbody = document.getElementById('activations-tbody');
-      const items = data || activations;
-      if (!items || items.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" class="empty-state">暂无激活记录</td></tr>';
-        return;
-      }
-      tbody.innerHTML = items.map(act => {
-        const expireDate = new Date(act.expireDate);
-        const now = new Date();
-        const days = Math.ceil((expireDate - now) / (1000 * 60 * 60 * 24));
-        let statusClass = 'badge-success';
-        let statusText = '有效';
-        let daysText = days + '天';
-        if (days < 0) {
-          statusClass = 'badge-danger';
-          statusText = '已过期';
-          daysText = '已过期';
-        } else if (days <= 7) {
-          statusClass = 'badge-warning';
-          statusText = '即将过期';
-        }
-        return `
-          <tr>
-            <td>${escapeHtml(act.id)}</td>
-            <td><code style="background:#f1f5f9;padding:2px 6px;border-radius:4px;">${escapeHtml(act.macAddress)}</code></td>
-            <td>${escapeHtml(act.softwareName)}</td>
-            <td>${escapeHtml(act.userEmail || '-')}</td>
-            <td><span class="badge ${statusClass}">${statusText}</span></td>
-            <td>${daysText}</td>
-            <td class="table-actions">
-              <button class="btn-edit" onclick="showDetail(${escapeHtml(act.id)})">详情</button>
-              <button class="btn-delete" onclick="deleteActivation(${escapeHtml(act.id)})">删除</button>
-            </td>
-          </tr>
-        `;
-      }).join('');
-    }
+          if (Array.isArray(data)) {
+            state.items = data;
+            var totalHeader = meta.headers && meta.headers.get('X-Total-Count');
+            state.total = totalHeader !== null && totalHeader !== undefined && isFinite(Number(totalHeader))
+              ? Number(totalHeader)
+              : null;
+          } else if (data && Array.isArray(data.items)) {
+            state.items = data.items;
+            state.total = isFinite(Number(data.total)) ? Number(data.total) : data.items.length;
+          } else {
+            state.items = [];
+            state.total = null;
+          }
 
-    function filterActivations() {
-      const search = document.getElementById('search-input').value.toLowerCase();
-      if (!search) {
-        renderTable(activations);
-        return;
-      }
-      const filtered = activations.filter(a =>
-        (a.macAddress && a.macAddress.toLowerCase().includes(search)) ||
-        (a.softwareName && a.softwareName.toLowerCase().includes(search)) ||
-        (a.userEmail && a.userEmail.toLowerCase().includes(search))
-      );
-      renderTable(filtered);
-    }
-
-    function showDetail(id) {
-      const act = activations.find(a => a.id === id);
-      if (!act) return;
-      const expireDate = new Date(act.expireDate);
-      const days = Math.ceil((expireDate - new Date()) / (1000 * 60 * 60 * 24));
-      document.getElementById('modal-title').textContent = '激活详情 #' + act.id;
-      document.getElementById('modal-content').innerHTML = `
-        <div class="form-group">
-          <label>MAC地址</label>
-          <input type="text" value="${escapeHtml(act.macAddress)}" readonly>
-        </div>
-        <div class="form-group">
-          <label>软件名称</label>
-          <input type="text" value="${escapeHtml(act.softwareName)}" readonly>
-        </div>
-        <div class="form-group">
-          <label>用户邮箱</label>
-          <input type="text" value="${escapeHtml(act.userEmail || '-')}" readonly>
-        </div>
-        <div class="form-group">
-          <label>过期日期</label>
-          <input type="text" value="${expireDate.toLocaleString('zh-CN')}" readonly>
-        </div>
-        <div class="form-group">
-          <label>剩余天数</label>
-          <input type="text" value="${days > 0 ? days + '天' : '已过期'}" readonly>
-        </div>
-      `;
-      document.getElementById('detail-modal').classList.add('active');
-    }
-
-    function closeModal() {
-      document.getElementById('detail-modal').classList.remove('active');
-    }
-
-    async function deleteActivation(id) {
-      if (!confirm('确定要删除此激活记录吗？')) return;
-      try {
-        const response = await fetch(`/api/activations/${id}`, { method: 'DELETE', credentials: 'include' });
-        if (!response.ok) {
-          if (response.status === 401) {
-            window.location.href = '/login';
+          // 删完最后一页后回退一页，避免停在空白页
+          if (!state.items.length && state.offset > 0 && allowStepBack !== false) {
+            state.offset = Math.max(0, state.offset - PAGE_SIZE);
+            await loadActivations(false);
             return;
           }
-          showMessage('删除失败', 'error');
+
+          updateStats();
+          renderTable();
+          renderPagination();
+        } catch (error) {
+          if (error && error.isAuthError) return;
+          console.error('[admin-activations] 加载激活记录失败:', error);
+          state.items = [];
+          state.total = null;
+          resetStats();
+          renderError(error && error.message ? error.message : '未知错误');
+          renderPagination();
+        }
+      }
+
+      function showDetail(id) {
+        var activation = null;
+        for (var i = 0; i < state.items.length; i += 1) {
+          if (String(state.items[i].id) === String(id)) {
+            activation = state.items[i];
+            break;
+          }
+        }
+        if (!activation) {
+          AdminCore.toast('未找到该激活记录', 'error');
           return;
         }
-        showMessage('删除成功', 'success');
+
+        var expiry = getExpiryInfo(activation);
+        var email = getEmail(activation);
+
+        document.getElementById('modal-title-text').textContent = '激活详情 #' + activation.id;
+        document.getElementById('modal-content').innerHTML = '' +
+          '<div class="detail-item">' +
+            '<label for="detail-mac">MAC地址</label>' +
+            '<input type="text" id="detail-mac" value="' + escapeHtml(activation.macAddress || '-') + '" readonly>' +
+          '</div>' +
+          '<div class="detail-item">' +
+            '<label for="detail-software">软件名称</label>' +
+            '<input type="text" id="detail-software" value="' + escapeHtml(activation.softwareName || '-') + '" readonly>' +
+          '</div>' +
+          '<div class="detail-item">' +
+            '<label for="detail-email">用户邮箱</label>' +
+            '<input type="text" id="detail-email" value="' + escapeHtml(email || '-') + '" readonly>' +
+          '</div>' +
+          '<div class="detail-item">' +
+            '<label for="detail-key">激活码</label>' +
+            '<input type="text" id="detail-key" value="' + escapeHtml(activation.activationKey || '-') + '" readonly>' +
+          '</div>' +
+          '<div class="detail-item">' +
+            '<label for="detail-status">状态</label>' +
+            '<span class="value">' + getStatusBadge(activation, expiry) + '</span>' +
+          '</div>' +
+          '<div class="detail-item">' +
+            '<label for="detail-expire">过期时间</label>' +
+            '<input type="text" id="detail-expire" value="' + escapeHtml(expiry.expireText) + '" readonly>' +
+          '</div>' +
+          '<div class="detail-item">' +
+            '<label for="detail-remaining">剩余天数</label>' +
+            '<input type="text" id="detail-remaining" value="' + escapeHtml(getRemainingText(expiry)) + '" readonly>' +
+          '</div>';
+
+        openModal();
+      }
+
+      function openModal() {
+        lastFocused = document.activeElement;
+        modal.hidden = false;
+        var closeBtn = document.getElementById('modal-close');
+        if (closeBtn) closeBtn.focus();
+      }
+
+      function closeModal() {
+        if (modal.hidden) return;
+        modal.hidden = true;
+        if (lastFocused && typeof lastFocused.focus === 'function') {
+          lastFocused.focus();
+        }
+        lastFocused = null;
+      }
+
+      async function deleteActivation(id, button) {
+        if (!confirm('确定要删除此激活记录吗？')) return;
+        await AdminCore.withBusy(button, async function () {
+          try {
+            await AdminCore.api('/api/activations/' + encodeURIComponent(id), { method: 'DELETE' });
+            AdminCore.toast('删除成功', 'success');
+            await loadActivations();
+          } catch (error) {
+            if (error && error.isAuthError) return;
+            console.error('[admin-activations] 删除失败:', error);
+            AdminCore.toast(error && error.message ? error.message : '删除失败', 'error');
+          }
+        }, '删除中...');
+      }
+
+      // 事件委托：详情 / 删除 / 重试
+      tbody.addEventListener('click', function (event) {
+        var btn = event.target.closest('[data-action]');
+        if (!btn) return;
+        var action = btn.getAttribute('data-action');
+        var id = btn.getAttribute('data-id');
+
+        if (action === 'detail') {
+          showDetail(id);
+        } else if (action === 'delete') {
+          deleteActivation(id, btn);
+        } else if (action === 'retry') {
+          loadActivations();
+        }
+      });
+
+      document.getElementById('prev-page').addEventListener('click', function () {
+        if (state.offset <= 0) return;
+        state.offset = Math.max(0, state.offset - PAGE_SIZE);
         loadActivations();
-      } catch (error) {
-        showMessage('删除失败', 'error');
-      }
-    }
+      });
 
-    function showMessage(text, type) {
-      const msg = document.getElementById('message');
-      msg.textContent = text;
-      msg.className = 'message ' + type;
-      setTimeout(() => { msg.className = 'message'; }, 3000);
-    }
+      document.getElementById('next-page').addEventListener('click', function () {
+        state.offset += PAGE_SIZE;
+        loadActivations();
+      });
 
-    function toggleSidebarSubmenu(link) {
-      const submenu = link.nextElementSibling;
-      if (submenu && submenu.classList.contains('sidebar-submenu')) {
-        submenu.classList.toggle('open');
-        link.classList.toggle('open');
-      }
-    }
+      var searchTimer = null;
+      document.getElementById('search-input').addEventListener('input', function (event) {
+        state.keyword = event.target.value || '';
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(function () {
+          state.offset = 0;
+          loadActivations();
+        }, 300);
+      });
 
-    /**
-     * HTML 转义 —— 统一走 SafeHtml（public/js/safe-html.js），那里是唯一事实来源。
-     *
-     * 原实现（div.textContent → innerHTML）只转义 & < >、**不转义引号**，
-     * 放在属性上下文里形同虚设；`if (!text) return ''` 还会把数字 0 变成空串。
-     */
-    function escapeHtml(text) {
-      return SafeHtml.escapeHtml(text);
-    }
+      document.getElementById('modal-close').addEventListener('click', closeModal);
 
-    document.getElementById('search-input').addEventListener('input', filterActivations);
-    document.getElementById('detail-modal').addEventListener('click', function(e) {
-      if (e.target === this) closeModal();
-    });
+      modal.addEventListener('click', function (event) {
+        if (event.target === modal) closeModal();
+      });
 
-    document.addEventListener('DOMContentLoaded', () => {
-      loadSettings();
-      loadActivations();
-    });
+      document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && !modal.hidden) closeModal();
+      });
+
+      document.addEventListener('DOMContentLoaded', function () {
+        loadActivations();
+      });
+    })();
   </script>
-  <script src="/js/admin-theme.js" defer></script>
-  <script src="/js/lucide-icons.js"></script>
-  <script src="/js/admin-sidebar.js?v=20260622-2300" defer></script>
+  <script src="/js/admin-theme.js?v=20261222c" defer></script>
+  <script src="/js/lucide-icons.js?v=20261222c"></script>
+  <script src="/js/admin-sidebar.js?v=20261222c" defer></script>
 </body>
 </html>

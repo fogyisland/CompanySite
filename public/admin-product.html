@@ -7,15 +7,80 @@
   <link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/themes/theme-variables.css">
-  <link rel="stylesheet" href="/css/pages/admin.css?v=20260623-1503">
-  <link rel="stylesheet" href="/css/admin-theme.css?v=20260623-1503">
-  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20260622-1700">
-  <link rel="stylesheet" href="/css/admin-product-form.css?v=20260622-1000">
-  <link rel="stylesheet" href="/css/admin-product-modal.css?v=20260622-1000">
+  <link rel="stylesheet" href="/css/pages/admin.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-theme.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-product-form.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-product-modal.css?v=20261222b">
   <!-- DOMPurify 必须同步加载：不能依赖 defer，否则可能 window.DOMPurify 未就绪导致净化回退到纯文本 -->
   <script src="/vendor/dompurify/3.0.6/purify.min.js"></script>
   <!-- 安全渲染工具：转义 / 地址白名单的唯一事实来源（public/js/safe-html.js） -->
-  <script src="/js/safe-html.js?v=1"></script>
+  <script src="/js/safe-html.js?v=20261222c"></script>
+  <script src="/js/admin-core.js?v=20261222c"></script>
+  <style>
+    .product-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      background: var(--admin-bg-card, #fff);
+      border: 1px solid var(--admin-border, #d0d7de);
+      border-radius: var(--admin-radius, 8px);
+    }
+    .product-toolbar input,
+    .product-toolbar select {
+      padding: 7px 12px;
+      border: 1px solid var(--admin-border, #d0d7de);
+      border-radius: var(--admin-radius, 8px);
+      font-size: 13px;
+      background: var(--admin-bg-card, #fff);
+      color: var(--admin-text-primary, #24292f);
+    }
+    .product-toolbar-search {
+      min-width: 220px;
+      flex: 1;
+      max-width: 340px;
+    }
+    .product-toolbar-count {
+      margin-left: auto;
+      font-size: 12.5px;
+      color: var(--admin-text-muted, #8c959f);
+    }
+    .product-cell-main {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .product-thumb {
+      width: 42px;
+      height: 32px;
+      border-radius: 6px;
+      object-fit: cover;
+      border: 1px solid var(--admin-border, #d0d7de);
+      background: var(--admin-bg-hover, #f1f5f9);
+      flex-shrink: 0;
+    }
+    .product-thumb-fallback {
+      width: 42px;
+      height: 32px;
+      border-radius: 6px;
+      border: 1px solid var(--admin-border, #d0d7de);
+      background: var(--admin-bg-hover, #f1f5f9);
+      color: var(--admin-text-primary, #24292f);
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .product-meta-sub {
+      color: var(--admin-text-muted, #8c959f);
+      font-size: 12px;
+    }
+  </style>
 </head>
 <body>
   <div class="admin-layout">
@@ -24,57 +89,75 @@
         <h1>产品管理</h1>
         <div class="actions">
           <a href="/" class="btn btn-secondary">查看网站</a>
-          <button class="btn btn-primary" id="add-product-btn">+ 添加产品</button>
+          <button type="button" class="btn btn-primary" id="add-product-btn">+ 添加产品</button>
         </div>
       </div>
 
       <div class="stats-grid">
         <div class="stat-card">
           <div class="number" id="total-products">0</div>
-          <div class="label">全部产品</div>
+          <div class="label">产品总数</div>
         </div>
         <div class="stat-card">
           <div class="number" id="featured-products">0</div>
-          <div class="label">精选产品</div>
+          <div class="label">本页精选</div>
         </div>
         <div class="stat-card">
           <div class="number" id="total-value">¥0</div>
-          <div class="label">产品总值</div>
+          <div class="label">本页价格合计</div>
         </div>
         <div class="stat-card">
           <div class="number" id="categories">0</div>
-          <div class="label">产品分类</div>
+          <div class="label">本页分类数</div>
         </div>
       </div>
 
+      <div class="product-toolbar">
+        <input type="text" id="product-search-input" class="product-toolbar-search" placeholder="搜索产品名称或简写..." aria-label="搜索产品">
+        <select id="product-category-filter" aria-label="按分类筛选"></select>
+        <select id="product-status-filter" aria-label="按状态筛选">
+          <option value="">全部状态</option>
+          <option value="published">已上架</option>
+          <option value="draft">草稿</option>
+        </select>
+        <span id="product-filter-count" class="product-toolbar-count"></span>
+      </div>
+
       <div class="card">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>名称</th>
-              <th>简写</th>
-              <th>分类</th>
-              <th>价格方案</th>
-              <th>版本</th>
-              <th>平台</th>
-              <th>状态</th>
-              <th>操作</th>
-            </tr>
-          </thead>
-          <tbody id="products-table">
-            <tr><td colspan="9" class="empty-state">加载中...</td></tr>
-          </tbody>
-        </table>
+        <div class="table-container">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">ID</th>
+                <th scope="col">名称</th>
+                <th scope="col">简写</th>
+                <th scope="col">分类</th>
+                <th scope="col">价格方案</th>
+                <th scope="col">版本</th>
+                <th scope="col">平台</th>
+                <th scope="col">状态</th>
+                <th scope="col">操作</th>
+              </tr>
+            </thead>
+            <tbody id="products-table">
+              <tr><td colspan="9" class="loading-state">加载中...</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pagination" id="product-pagination">
+          <button type="button" class="btn btn-secondary btn-sm" id="product-prev-page">上一页</button>
+          <span class="page-info" id="product-page-info">第 1 / 1 页</span>
+          <button type="button" class="btn btn-secondary btn-sm" id="product-next-page">下一页</button>
+        </div>
       </div>
     </main>
   </div>
 
-  <div id="productModal" class="product-modal-backdrop" hidden>
-    <div class="product-modal">
-      <button type="button" class="product-modal-close" id="product-modal-close">&times;</button>
+  <div id="productModal" class="product-modal-backdrop" role="dialog" aria-modal="true" aria-label="产品表单" hidden>
+    <div class="product-modal" tabindex="-1">
+      <button type="button" class="product-modal-close" id="product-modal-close" aria-label="关闭">&times;</button>
       <div id="productFormMount" class="product-form-shell">
-        <p style="text-align: center; color: var(--text-light); padding: 40px;">加载中...</p>
+        <p class="loading-state">加载中...</p>
       </div>
     </div>
   </div>
@@ -91,74 +174,110 @@
       return SafeHtml.escapeHtml(text);
     }
 
-    // 分类名 → badge CSS class
+    // 分类名 → badge CSS class。
+    // 注意：product-list.css 里的 badge-enterprise-product 等分类配色只在产品前台页加载，
+    // 后台页没引那张表，这里统一映射到 admin.css 已有的 badge 变体。
     function getCategoryBadgeClass(category) {
       const map = {
-        '企业产品': 'badge-enterprise-product',
-        '外站课程': 'badge-external-course',
-        '企业内训': 'badge-enterprise-internal',
-        'GitHub 仓库': 'badge-github-repo',
-        '开源产品': 'badge-open-source'
+        '企业产品': 'badge-info',
+        '外站课程': 'badge-purple',
+        '企业内训': 'badge-warning',
+        'GitHub 仓库': 'badge-neutral',
+        '开源产品': 'badge-success'
       };
       return map[category] || 'badge-neutral';
     }
 
-    let products = [];
+    /** 表格三态：加载中 / 空 / 错误（带重试）。 */
+    function renderTableState(html) {
+      document.getElementById('products-table').innerHTML = html;
+    }
 
-    async function loadSettings() {
+    function renderLoadingState() {
+      renderTableState('<tr><td colspan="9" class="loading-state">加载中...</td></tr>');
+    }
+
+    function renderErrorState(message) {
+      renderTableState(
+        '<tr><td colspan="9" class="empty-state error">产品列表加载失败：' + escapeHtml(message || '未知错误') +
+        '<div><button type="button" class="btn btn-secondary btn-sm" data-action="reload">重试</button></div></td></tr>'
+      );
+    }
+
+    /** 一页的产品数量（后端上限 100，这里取 50 兼顾性能与可读性）。 */
+    const PAGE_SIZE = 50;
+
+    /** 当前页的产品（服务端分页后的这一页）。 */
+    let products = [];
+    /** 服务端返回的分页信息：total / page / pageSize / totalPages。 */
+    let listMeta = { total: 0, page: 1, pageSize: PAGE_SIZE, totalPages: 1 };
+    /** 分类下拉选项：跨页累积（后端没有「取全部分类」的接口）。 */
+    const knownCategories = new Set();
+
+    /**
+     * 拉取产品列表。
+     *
+     * 以前这里写死 `?pageSize=100`，接口返回的 total / totalPages 被丢弃：
+     * 超过 100 个产品时后面的产品静默看不到。现在分页参数真正用起来，
+     * 并把 total 显示在工具条上，翻页控件也按 totalPages 收敛。
+     */
+    async function loadProducts(page) {
+      const targetPage = Math.max(1, parseInt(page, 10) || 1);
+      renderLoadingState();
+
+      const params = new URLSearchParams();
+      params.set('page', String(targetPage));
+      params.set('pageSize', String(PAGE_SIZE));
+      const kw = (document.getElementById('product-search-input').value || '').trim();
+      if (kw) params.set('search', kw);
+      const category = document.getElementById('product-category-filter').value;
+      if (category) params.set('category', category);
+      const status = document.getElementById('product-status-filter').value;
+      if (status) params.set('status', status);
+
       try {
-        const response = await fetch('/api/settings', { credentials: 'include' });
-        if (!response.ok) {
-          if (response.status === 401) {
-            window.location.href = '/login';
-            return;
-          }
+        const data = await AdminCore.api('/api/admin/products?' + params.toString());
+        // 兼容两种返回格式: 旧版 array, 新版 {products, total, page, pageSize, totalPages}
+        const rows = Array.isArray(data) ? data : ((data && data.products) || []);
+        products = rows;
+        listMeta = {
+          total: Array.isArray(data) ? rows.length : ((data && data.total) || rows.length),
+          page: Array.isArray(data) ? 1 : ((data && data.page) || targetPage),
+          pageSize: Array.isArray(data) ? rows.length : ((data && data.pageSize) || PAGE_SIZE),
+          totalPages: Array.isArray(data) ? 1 : ((data && data.totalPages) || 1)
+        };
+        // 后端只回当前页，翻页超出范围时纠正回来
+        if (listMeta.page > listMeta.totalPages) {
+          return loadProducts(listMeta.totalPages);
         }
-        const settings = await response.json();
-        if (settings.companyName) {
-          document.getElementById('header-logo-text').textContent = ' ' + settings.companyName + ' 管理后台';
-          document.title = settings.companyName + ' - 产品管理';
-        }
-        // Logo 地址先过白名单再转义 —— 管理员可控的字段不能直接拼进 HTML。
-        const logoUrl = SafeHtml.escapeHtml(SafeHtml.safeImageUrl(settings.logo));
-        if (logoUrl) {
-          document.getElementById('header-logo-icon').outerHTML =
-            '<img src="' + logoUrl + '?t=' + Date.now() + '" alt="Logo" id="header-logo-icon" style="height:40px;width:auto;">';
-        }
-        if (settings.siteTheme) {
-          document.documentElement.setAttribute('data-theme', settings.siteTheme);
-        }
+        products.forEach(p => { if (p && p.category) knownCategories.add(p.category); });
+        populateCategoryFilter();
+        renderTable();
+        updateStats();
+        renderPagination();
       } catch (error) {
-        console.error('Error loading settings:', error);
+        console.error('加载产品失败:', error);
+        if (error && error.isAuthError) return;   // 401 已跳转登录页
+        renderErrorState(error && error.message);
+        renderPagination();
       }
     }
 
-    async function loadProducts() {
-      try {
-        // 用后台接口：/api/products 只返回已上架的产品，草稿在这里也要看到
-        const response = await fetch('/api/admin/products?pageSize=100', { credentials: 'include' });
-        if (!response.ok) {
-          if (response.status === 401) {
-            window.location.href = '/login';
-            return;
-          }
-        }
-        const data = await response.json();
-        // 兼容两种返回格式: 旧版 array, 新版 {products, total, page, pageSize, totalPages}
-        products = Array.isArray(data) ? data : (data.products || []);
-        renderTable();
-        updateStats();
-      } catch (error) {
-        console.error('Error loading products:', error);
-        document.getElementById('products-table').innerHTML =
-          '<tr><td colspan="9" class="empty-state" style="color:#ef4444;">加载失败</td></tr>';
-      }
+    function populateCategoryFilter() {
+      const sel = document.getElementById('product-category-filter');
+      if (!sel) return;
+      const current = sel.value;
+      const cats = Array.from(knownCategories).filter(Boolean).sort();
+      sel.innerHTML = '<option value="">全部分类</option>' +
+        cats.map(c => '<option value="' + escapeHtml(c) + '">' + escapeHtml(c) + '</option>').join('');
+      // 当前选中的分类可能不在这一页里，仍然保留选中状态
+      if (current) sel.value = current;
     }
 
     function renderTable() {
       const tbody = document.getElementById('products-table');
       if (!products || products.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="9" class="empty-state">暂无产品</td></tr>';
+        renderTableState('<tr><td colspan="9" class="empty-state">暂无匹配产品</td></tr>');
         return;
       }
       tbody.innerHTML = products.map(product => {
@@ -166,131 +285,135 @@
         const hasTiers = savedTiers && savedTiers.length > 0;
         let priceDisplay;
         if (product.isCourse === true || product.isCourse === 1) {
-          const linkCount = (product.courseLinks || []).length;
-          priceDisplay = `<span class="badge badge-purple">课程型</span><br><small style="color:#64748b;">${linkCount} 个链接</small>`;
+          // 课程链接字段名就是 courseLinks（db.getProductWithLinks 的输出）。
+          // 后台列表接口目前不返回该字段（只有 db 层有），所以没有数据时
+          // 不显示链接数量，避免出现「0 个链接」这种假信息。
+          const links = Array.isArray(product.courseLinks) ? product.courseLinks : null;
+          priceDisplay = '<span class="badge badge-purple">课程型</span>' +
+            (links ? '<br><span class="product-meta-sub">' + links.length + ' 个链接</span>' : '');
         } else if (hasTiers) {
-          // tier.label / tier.price 是**可写进库的**字段（后台表单 / MCP / db-import
-          // 都能写），product-list.html 里同名字段是转义过的，这里原先漏了 ——
-          // 一个 <img onerror> 就能在后台列表里执行脚本。统一转义。
           const tierPrices = savedTiers
             .map(t => escapeHtml(t.label) + ':¥' + escapeHtml(t.price))
             .join(' / ');
-          priceDisplay = `<span class="badge badge-info">多方案</span><br><small style="color:#64748b;">${tierPrices}</small>`;
+          priceDisplay = '<span class="badge badge-info">多方案</span><br><span class="product-meta-sub">' + tierPrices + '</span>';
         } else {
           priceDisplay = '¥' + escapeHtml(product.price);
         }
-        // status：published = 已上架（前台可见），draft = 草稿（前台不可见）
         const isPublished = product.status === 'published';
         const statusBadge = isPublished
           ? '<span class="badge badge-success">已上架</span>'
           : '<span class="badge badge-warning">草稿</span>';
-        // 上架 / 下架 / 删除都改成 data-* + 事件委托：
-        // 内联 onclick 里插值要先过 HTML 转义，而 HTML 实体在 JS 编译**之前**
-        // 就会被浏览器还原 —— 插值本身就不该出现在可执行字符串里。
         const toggleBtn = isPublished
-          ? `<button class="btn-secondary btn-small" data-toggle-id="${escapeHtml(product.id)}" data-published="0">下架</button>`
-          : `<button class="btn-success btn-small" data-toggle-id="${escapeHtml(product.id)}" data-published="1">上架</button>`;
-        return `
-          <tr>
-            <td>${escapeHtml(product.id)}</td>
-            <td><strong>${escapeHtml(product.name)}</strong></td>
-            <td><code style="background:#f1f5f9;padding:2px 6px;border-radius:4px;">${escapeHtml(product.shortName || '-')}</code></td>
-            <td><span class="badge ${getCategoryBadgeClass(product.category)}">${escapeHtml(product.category)}</span></td>
-            <td>${priceDisplay}</td>
-            <td>${escapeHtml(product.version)}</td>
-            <td>${escapeHtml(product.platform)}</td>
-            <td>${statusBadge}</td>
-            <td class="table-actions">
-              <button class="btn-edit" data-edit-id="${escapeHtml(product.id)}">编辑</button>
-              ${toggleBtn}
-              <button class="btn-delete" data-delete-id="${escapeHtml(product.id)}">删除</button>
-            </td>
-          </tr>
-        `;
+          ? '<button type="button" class="btn-secondary btn-small" data-toggle-id="' + escapeHtml(product.id) + '" data-published="0">下架</button>'
+          : '<button type="button" class="btn-success btn-small" data-toggle-id="' + escapeHtml(product.id) + '" data-published="1">上架</button>';
+        const safeThumb = SafeHtml.safeImageUrl(product.image);
+        const initialChar = escapeHtml((product.name || 'P').slice(0, 1).toUpperCase());
+        const thumbHtml = safeThumb
+          ? '<img class="product-thumb" src="' + escapeHtml(safeThumb) + '" alt="" loading="lazy">'
+          : '<div class="product-thumb-fallback">' + initialChar + '</div>';
+        const featuredBadge = product.featured ? '<span class="badge badge-featured">精选</span>' : '';
+
+        return (
+          '<tr>' +
+            '<td>' + escapeHtml(product.id) + '</td>' +
+            '<td>' +
+              '<div class="product-cell-main">' +
+                thumbHtml +
+                '<div><strong>' + escapeHtml(product.name) + '</strong>' + featuredBadge + '</div>' +
+              '</div>' +
+            '</td>' +
+            '<td><code class="code-chip">' + escapeHtml(product.shortName || '-') + '</code></td>' +
+            '<td><span class="badge ' + getCategoryBadgeClass(product.category) + '">' + escapeHtml(product.category) + '</span></td>' +
+            '<td>' + priceDisplay + '</td>' +
+            '<td>' + escapeHtml(product.version) + '</td>' +
+            '<td>' + escapeHtml(product.platform) + '</td>' +
+            '<td>' + statusBadge + '</td>' +
+            '<td class="table-actions">' +
+              '<a class="btn-preview-link" href="/product/' + escapeHtml(Number(product.id)) + '" target="_blank" rel="noopener">预览</a>' +
+              '<button type="button" class="btn-edit" data-edit-id="' + escapeHtml(product.id) + '">编辑</button>' +
+              toggleBtn +
+              '<button type="button" class="btn-delete" data-delete-id="' + escapeHtml(product.id) + '">删除</button>' +
+            '</td>' +
+          '</tr>'
+        );
       }).join('');
     }
 
     function updateStats() {
-      const total = products.length;
+      const total = listMeta.total;
       const featured = products.filter(p => p.featured).length;
-      const totalValue = products.reduce((sum, p) => sum + p.price, 0);
-      const categories = [...new Set(products.map(p => p.category))].length;
+      const totalValue = products.reduce((sum, p) => sum + (Number(p.price) || 0), 0);
+      const categories = new Set(products.map(p => p.category).filter(Boolean)).size;
       document.getElementById('total-products').textContent = total;
       document.getElementById('featured-products').textContent = featured;
       document.getElementById('total-value').textContent = '¥' + totalValue;
       document.getElementById('categories').textContent = categories;
     }
 
-    async function deleteProduct(id) {
-      if (!confirm('确定要删除此产品吗？')) return;
-      try {
-        const response = await fetch(`/api/products/${id}`, { method: 'DELETE', credentials: 'include' });
-        if (!response.ok) {
-          if (response.status === 401) {
-            window.location.href = '/login';
-            return;
-          }
-          Toast.error('删除产品失败');
-          return;
+    function renderPagination() {
+      const infoEl = document.getElementById('product-page-info');
+      const prevBtn = document.getElementById('product-prev-page');
+      const nextBtn = document.getElementById('product-next-page');
+      const countEl = document.getElementById('product-filter-count');
+      const total = listMeta.total;
+      const page = listMeta.page;
+      const totalPages = listMeta.totalPages;
+
+      if (infoEl) infoEl.textContent = '第 ' + page + ' / ' + totalPages + ' 页';
+      if (prevBtn) prevBtn.disabled = page <= 1;
+      if (nextBtn) nextBtn.disabled = page >= totalPages;
+      if (countEl) {
+        if (!total) {
+          countEl.textContent = '共 0 个产品';
+        } else {
+          const from = (page - 1) * listMeta.pageSize + 1;
+          const to = Math.min(total, page * listMeta.pageSize);
+          countEl.textContent = '显示第 ' + from + '-' + to + ' 条 / 共 ' + total + ' 个产品';
         }
-        Toast.success('产品删除成功');
-        loadProducts();
-      } catch (error) {
-        console.error('Error deleting product:', error);
-        Toast.error('删除产品时出错');
       }
+    }
+
+    async function deleteProduct(id, button) {
+      if (!confirm('确定要删除此产品吗？')) return;
+      await AdminCore.withBusy(button, async () => {
+        try {
+          await AdminCore.api('/api/products/' + encodeURIComponent(id), { method: 'DELETE' });
+          AdminCore.toast('产品删除成功', 'success');
+          loadProducts(listMeta.page);
+        } catch (error) {
+          console.error('删除产品失败:', error);
+          if (error && error.isAuthError) return;
+          AdminCore.toast('删除产品失败：' + ((error && error.message) || '未知错误'), 'error');
+        }
+      }, '删除中...');
     }
 
     /**
      * 上架 / 下架产品。
      * 上架是**人工专属**动作 —— MCP 侧没有对应工具，AI 建出来的产品只能由人在这里放行。
      */
-    async function toggleProductStatus(id, published) {
+    async function toggleProductStatus(id, published, button) {
       const action = published ? '上架' : '下架';
       const confirmMsg = published
-        ? `确定上架产品 #${id} 吗？上架后前台立即可见。`
-        : `确定下架产品 #${id} 吗？下架后前台立即不可见。`;
+        ? '确定上架产品 #' + id + ' 吗？上架后前台立即可见。'
+        : '确定下架产品 #' + id + ' 吗？下架后前台立即不可见。';
       if (!confirm(confirmMsg)) return;
-      try {
-        const endpoint = published ? 'publish' : 'unpublish';
-        const response = await fetch(`/api/admin/products/${id}/${endpoint}`, {
-          method: 'POST',
-          credentials: 'include'
-        });
-        if (!response.ok) {
-          if (response.status === 401) {
-            window.location.href = '/login';
-            return;
-          }
-          let message = `${action}失败`;
-          try {
-            const body = await response.json();
-            if (body && body.error) message = body.error;
-          } catch (parseError) {
-            // 响应体不是 JSON 时保留默认文案
-          }
-          Toast.error(message);
-          return;
+      await AdminCore.withBusy(button, async () => {
+        try {
+          const endpoint = published ? 'publish' : 'unpublish';
+          await AdminCore.api('/api/admin/products/' + encodeURIComponent(id) + '/' + endpoint, { method: 'POST' });
+          AdminCore.toast('产品已' + action, 'success');
+          loadProducts(listMeta.page);
+        } catch (error) {
+          console.error('操作失败:', error);
+          if (error && error.isAuthError) return;
+          AdminCore.toast(action + '失败：' + ((error && error.message) || '未知错误'), 'error');
         }
-        Toast.success(`产品已${action}`);
-        loadProducts();
-      } catch (error) {
-        console.error('Error toggling product status:', error);
-        Toast.error(`${action}产品时出错`);
-      }
+      }, action + '中...');
     }
 
-    function toggleSidebarSubmenu(link) {
-      const submenu = link.nextElementSibling;
-      if (submenu && submenu.classList.contains('sidebar-submenu')) {
-        submenu.classList.toggle('open');
-        link.classList.toggle('open');
-      }
-    }
-
-    document.addEventListener('DOMContentLoaded', () => {
-      loadSettings();
-      loadProducts();
+    document.addEventListener('DOMContentLoaded', function() {
+      loadProducts(1);
 
       // === Modal: 加载并打开产品表单 ===
       let productFormInstance = null;
@@ -304,6 +427,15 @@
           s.onerror = function() { reject(new Error('Failed to load ' + src)); };
           document.head.appendChild(s);
         });
+      }
+
+      /**
+       * 取表单 partial 的 HTML。
+       * 走共享层的 AdminCore.text：它统一处理 401（跳登录）与非 2xx（抛错），
+       * 页面里不再自己写一份 fetch + res.ok 判断 —— 也不会把 404 的错误页当表单挂上去。
+       */
+      async function fetchPartial(url) {
+        return AdminCore.text(url);
       }
 
       async function openProductModal(mode, productId) {
@@ -323,12 +455,12 @@
             productFormInstance = null;
           }
 
-          const html = await fetch('/admin-product-form.html?v=20260626-2100').then(function(r) { return r.text(); });
+          const html = await fetchPartial('/admin-product-form.html?v=20261222b');
           mount.innerHTML = html;
 
           // JS script 只在首次加载时挂到 head
           if (!window.ProductForm) {
-            await loadScriptOnce('/js/admin-product-form.js?v=20260626-2100');
+            await loadScriptOnce('/js/admin-product-form.js?v=20261222b');
           }
 
           productFormInstance = window.ProductForm.init(mount, {
@@ -336,13 +468,15 @@
             productId: productId,
             onSaved: function() {
               closeProductModal();
-              loadProducts();
+              loadProducts(listMeta.page);
             },
             onCancel: closeProductModal
           });
+          const panel = modal.querySelector('.product-modal');
+          if (panel) panel.focus();
         } catch (err) {
           console.error('Modal open error:', err);
-          Toast.error('表单加载失败');
+          AdminCore.toast('表单加载失败：' + ((err && err.message) || '未知错误'), 'error');
           closeProductModal();
         }
       }
@@ -373,6 +507,11 @@
       });
       // 行内按钮统一走事件委托：renderTable 只拼 data-* 属性，不拼 onclick。
       document.getElementById('products-table').addEventListener('click', function(e) {
+        const reloadBtn = e.target.closest('button[data-action="reload"]');
+        if (reloadBtn) {
+          loadProducts(listMeta.page);
+          return;
+        }
         const editBtn = e.target.closest('button[data-edit-id]');
         if (editBtn) {
           openProductModal('edit', parseInt(editBtn.dataset.editId, 10));
@@ -382,35 +521,37 @@
         if (toggleBtn) {
           toggleProductStatus(
             parseInt(toggleBtn.dataset.toggleId, 10),
-            toggleBtn.dataset.published === '1'
+            toggleBtn.dataset.published === '1',
+            toggleBtn
           );
           return;
         }
         const deleteBtn = e.target.closest('button[data-delete-id]');
         if (deleteBtn) {
-          deleteProduct(parseInt(deleteBtn.dataset.deleteId, 10));
+          deleteProduct(parseInt(deleteBtn.dataset.deleteId, 10), deleteBtn);
         }
       });
 
-      // Highlight current page in sidebar
-      const currentPath = window.location.pathname;
-      document.querySelectorAll('.sidebar-nav a').forEach(link => {
-        const href = link.getAttribute('href');
-        if (href === currentPath) {
-          link.classList.add('active');
-          const submenu = link.closest('.sidebar-submenu');
-          if (submenu) {
-            submenu.classList.add('open');
-            const parentLink = submenu.previousElementSibling;
-            if (parentLink) parentLink.classList.add('open');
-          }
-        }
+      // 搜索：防抖，避免每敲一个字就打一次接口
+      let searchTimer = null;
+      document.getElementById('product-search-input').addEventListener('input', function() {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(function() { loadProducts(1); }, 300);
+      });
+      document.getElementById('product-category-filter').addEventListener('change', function() { loadProducts(1); });
+      document.getElementById('product-status-filter').addEventListener('change', function() { loadProducts(1); });
+
+      document.getElementById('product-prev-page').addEventListener('click', function() {
+        if (listMeta.page > 1) loadProducts(listMeta.page - 1);
+      });
+      document.getElementById('product-next-page').addEventListener('click', function() {
+        if (listMeta.page < listMeta.totalPages) loadProducts(listMeta.page + 1);
       });
     });
   </script>
-  <script src="/js/toast.js?v=20260626-2100" defer></script>
-  <script src="/js/admin-theme.js?v=20260626-2100" defer></script>
-  <script src="/js/lucide-icons.js"></script>
-  <script src="/js/admin-sidebar.js?v=20260622-2300" defer></script>
+  <script src="/js/toast.js?v=20261222c" defer></script>
+  <script src="/js/admin-theme.js?v=20261222c" defer></script>
+  <script src="/js/lucide-icons.js?v=20261222c"></script>
+  <script src="/js/admin-sidebar.js?v=20261222c" defer></script>
 </body>
 </html>

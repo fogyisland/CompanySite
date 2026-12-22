@@ -1,5 +1,11 @@
-/* 限定作用域 */
-.admin-main { /* ... existing 父级 ... */ }
+/* public/css/pages/admin-support.css
+ * 技术支持页的专属样式。
+ *
+ * 2026-12-21：原来这里全是硬编码渐变（#3b82f6 / #f1f5f9 / #10b981 …），
+ * 深色模式下浅色文字落在浅色渐变上几乎不可读。现在统一走 admin-theme.css 的
+ * --admin-* 变量，颜色随主题（b/c/d × light/dark）自动切换。
+ * 作用域仍限定在 .admin-main 内，避免影响前台页面。
+ */
 
 /* 表格 */
 .admin-main .tickets-table {
@@ -7,93 +13,160 @@
   border-collapse: separate;
   border-spacing: 0;
   background: var(--admin-bg-card);
-  border-radius: 12px;
+  border-radius: var(--admin-radius);
   overflow: hidden;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.04), 0 4px 12px rgba(0,0,0,0.03);
+  box-shadow: var(--admin-shadow);
 }
-.admin-main .tickets-table thead { background: linear-gradient(135deg, rgba(59,130,246,0.06) 0%, rgba(139,92,246,0.04) 100%); }
-.admin-main .tickets-table th { padding: 14px 16px; text-align: left; font-weight: 600; font-size: 13px; color: var(--admin-text-primary); }
-.admin-main .tickets-table td { padding: 14px 16px; border-top: 1px solid var(--admin-border-light); font-size: 14px; color: var(--admin-text-primary); }
-.admin-main .tickets-table tbody tr { transition: background 0.15s ease; }
-.admin-main .tickets-table tbody tr:hover { background: var(--admin-bg-hover); }
-.admin-main .tickets-table tbody tr:nth-child(even) { background: rgba(0,0,0,0.015); }
-.admin-main .tickets-table tbody tr:nth-child(even):hover { background: var(--admin-bg-hover); }
+.admin-main .tickets-table thead {
+  background: var(--admin-bg-hover);
+}
+.admin-main .tickets-table th {
+  padding: 10px 12px;
+  text-align: left;
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--admin-text-secondary);
+  border-bottom: 1px solid var(--admin-border);
+  white-space: nowrap;
+}
+.admin-main .tickets-table td {
+  padding: 10px 12px;
+  border-top: 1px solid var(--admin-border-light);
+  font-size: var(--admin-font-size-base);
+  color: var(--admin-text-primary);
+  vertical-align: top;
+}
+.admin-main .tickets-table tbody tr {
+  transition: background-color 0.15s ease;
+}
+.admin-main .tickets-table tbody tr:hover {
+  background: var(--admin-bg-hover);
+}
 
 /* 徽章 */
 .admin-main .priority-badge,
 .admin-main .status-badge {
   display: inline-block;
-  padding: 4px 12px;
-  border-radius: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
   font-size: 12px;
   font-weight: 500;
-  color: white;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+  line-height: 1.5;
+  white-space: nowrap;
+  color: #fff;
 }
-.admin-main .priority-badge.high { background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); }
-.admin-main .priority-badge.normal { background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); }
-.admin-main .priority-badge.low { background: linear-gradient(135deg, #94a3b8 0%, #64748b 100%); }
-.admin-main .status-badge.open { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); }
-.admin-main .status-badge.replied { background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); }
-.admin-main .status-badge.resolved { background: linear-gradient(135deg, #10b981 0%, #059669 100%); }
-.admin-main .status-badge.closed { background: linear-gradient(135deg, #94a3b8 0%, #64748b 100%); }
+.admin-main .priority-badge.high {
+  background: var(--admin-danger);
+}
+.admin-main .priority-badge.normal {
+  background: var(--admin-primary);
+}
+.admin-main .priority-badge.low {
+  background: var(--admin-text-muted);
+}
+.admin-main .status-badge.open {
+  background: var(--admin-warning);
+}
+.admin-main .status-badge.replied {
+  background: var(--admin-primary);
+}
+.admin-main .status-badge.resolved {
+  background: var(--admin-success);
+}
+.admin-main .status-badge.closed {
+  background: var(--admin-text-muted);
+}
 
-/* 按钮 */
+/* 按钮（与 admin.css 的 .btn-view / .btn-resolve 同一套视觉） */
 .admin-main .btn-view {
-  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
-  color: white; border: none; border-radius: 8px;
-  padding: 6px 14px; font-size: 13px; font-weight: 500; cursor: pointer;
-  box-shadow: 0 2px 6px rgba(59,130,246,0.3);
-  transition: all 0.2s ease;
+  background: var(--admin-primary);
+  color: #fff;
+  border: 1px solid var(--admin-primary);
+  border-radius: var(--admin-radius);
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.12s, border-color 0.12s;
 }
-.admin-main .btn-view:hover { transform: translateY(-1px); box-shadow: 0 4px 10px rgba(59,130,246,0.4); }
+.admin-main .btn-view:hover {
+  background: var(--admin-primary-hover);
+  border-color: var(--admin-primary-hover);
+}
 .admin-main .btn-resolve {
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-  color: white; border: none; border-radius: 10px;
-  padding: 10px 20px; font-size: 14px; font-weight: 500; cursor: pointer;
-  box-shadow: 0 2px 8px rgba(16,185,129,0.3);
-  transition: all 0.2s ease;
+  background: var(--admin-success);
+  color: #fff;
+  border: 1px solid var(--admin-success);
+  border-radius: var(--admin-radius);
+  padding: 7px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.12s, border-color 0.12s;
 }
-.admin-main .btn-resolve:hover { transform: translateY(-2px); box-shadow: 0 4px 14px rgba(16,185,129,0.4); }
+.admin-main .btn-resolve:hover {
+  filter: brightness(0.92);
+}
 
 /* 详情字段 */
-.admin-main .ticket-detail-item {
+.admin-main .ticket-detail-item,
+.admin-main .detail-item {
   display: flex;
   align-items: flex-start;
-  padding: 10px 0;
+  padding: 8px 0;
   border-bottom: 1px solid var(--admin-border-light);
-  font-size: 14px;
+  font-size: var(--admin-font-size-base);
 }
-.admin-main .ticket-detail-item:last-child { border-bottom: none; }
-.admin-main .ticket-detail-item .label {
+.admin-main .ticket-detail-item:last-child,
+.admin-main .detail-item:last-child {
+  border-bottom: none;
+}
+.admin-main .ticket-detail-item .label,
+.admin-main .detail-item .label {
   min-width: 100px;
-  color: var(--admin-text-muted);
+  color: var(--admin-text-secondary);
   font-weight: 500;
 }
 
 /* 回复区 */
-.admin-main .replies-section { margin-top: 24px; }
-.admin-main .replies-section h4 { font-size: 15px; font-weight: 600; margin-bottom: 12px; color: var(--admin-text-primary); }
-.admin-main .reply-item { display: flex; margin-bottom: 12px; }
-.admin-main .reply-item.user { justify-content: flex-start; }
-.admin-main .reply-item.admin { justify-content: flex-end; }
+.admin-main .replies-section {
+  margin-top: 24px;
+}
+.admin-main .replies-section h4 {
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 12px;
+  color: var(--admin-text-primary);
+}
+.admin-main .reply-item {
+  display: flex;
+  margin-bottom: 12px;
+}
+.admin-main .reply-item.user {
+  justify-content: flex-start;
+}
+.admin-main .reply-item.admin {
+  justify-content: flex-end;
+}
 .admin-main .reply-item .reply-content {
   padding: 12px 16px;
   max-width: 70%;
-  font-size: 14px;
+  font-size: var(--admin-font-size-base);
   line-height: 1.6;
   white-space: pre-wrap;
   word-break: break-word;
+  border-radius: var(--admin-radius);
 }
 .admin-main .reply-item.user .reply-content {
-  background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
+  background: var(--admin-bg-hover);
   color: var(--admin-text-primary);
-  border-radius: 14px 14px 14px 4px;
+  border: 1px solid var(--admin-border-light);
+  border-radius: var(--admin-radius) var(--admin-radius) var(--admin-radius) 4px;
 }
 .admin-main .reply-item.admin .reply-content {
-  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
-  color: white;
-  border-radius: 14px 14px 4px 14px;
+  background: var(--admin-primary);
+  color: #fff;
+  border-radius: var(--admin-radius) var(--admin-radius) 4px var(--admin-radius);
 }
 .admin-main .reply-item .reply-header {
   font-size: 12px;
@@ -102,19 +175,38 @@
 }
 
 /* 回复表单 */
-.admin-main .reply-form { margin-top: 24px; }
-.admin-main .reply-form h4 { font-size: 15px; font-weight: 600; margin-bottom: 12px; color: var(--admin-text-primary); }
+.admin-main .reply-form {
+  margin-top: 24px;
+}
+.admin-main .reply-form h4 {
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 12px;
+  color: var(--admin-text-primary);
+}
 .admin-main .reply-form textarea {
-  width: 100%; min-height: 100px; padding: 12px 14px;
-  border: 1px solid var(--admin-border); border-radius: 10px;
-  font-size: 14px; font-family: inherit; resize: vertical;
-  transition: all 0.2s ease;
+  width: 100%;
+  min-height: 100px;
+  padding: 8px 12px;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius);
+  background: var(--admin-bg-card);
+  color: var(--admin-text-primary);
+  font-size: var(--admin-font-size-base);
+  font-family: inherit;
+  resize: vertical;
+  transition: border-color 0.12s, box-shadow 0.12s;
 }
 .admin-main .reply-form textarea:focus {
-  outline: none; border-color: var(--admin-primary);
-  box-shadow: 0 0 0 3px rgba(9,105,218,0.12);
+  outline: none;
+  border-color: var(--admin-primary);
+  box-shadow: 0 0 0 3px var(--admin-primary-bg);
 }
 .admin-main .reply-form-actions {
-  display: flex; justify-content: space-between; align-items: center;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
   margin-top: 12px;
 }

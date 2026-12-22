@@ -7,59 +7,64 @@
   <link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/themes/theme-variables.css">
-  <link rel="stylesheet" href="/css/pages/admin.css?v=20260623-1503">
-  <link rel="stylesheet" href="/css/admin-theme.css?v=20260623-1503">
-  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20260622-1700">
+  <link rel="stylesheet" href="/css/pages/admin.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-theme.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20261222b">
   <!-- 安全渲染工具：转义 / 地址白名单的唯一事实来源（public/js/safe-html.js） -->
-  <script src="/js/safe-html.js?v=1"></script>
+  <script src="/js/safe-html.js?v=20261222c"></script>
+  <script src="/js/toast.js?v=20261222c"></script>
+  <script src="/js/admin-core.js?v=20261222c"></script>
 </head>
 <body>
   <div class="admin-layout">
     <main class="admin-main">
-    <h1 style="font-size: 24px; margin-bottom: 10px;">邮件订阅管理</h1>
-    <p style="color: var(--text-light); margin-bottom: 30px;">管理订阅用户列表和发送邮件</p>
-
-    <div class="message" id="message"></div>
-
-    <div class="stats">
-      <div class="stat-item">
-        <div class="stat-value" id="subscriber-count">0</div>
-        <div class="stat-label">订阅用户</div>
+      <div class="page-header">
+        <h1>邮件订阅管理</h1>
       </div>
-    </div>
+      <p class="page-desc">管理订阅用户列表和发送邮件</p>
 
-    <div class="form-card">
-      <div class="form-section">
-        <h3 class="section-title">订阅用户列表</h3>
-        <div class="subscribers-list" id="subscribers-list">
-          <div style="padding: 20px; text-align: center; color: var(--text-light);">加载中...</div>
+      <div class="message" id="message"></div>
+
+      <div class="stats">
+        <div class="stat-item">
+          <div class="stat-value" id="subscriber-count">0</div>
+          <div class="stat-label">订阅用户</div>
         </div>
       </div>
-    </div>
 
-    <div class="form-card">
-      <form id="email-form">
+      <div class="form-card">
         <div class="form-section">
-          <h3 class="section-title">发送邮件</h3>
-
-          <div class="form-group">
-            <label for="subject">邮件主题</label>
-            <input type="text" id="subject" placeholder="输入邮件主题">
-          </div>
-
-          <div class="form-group">
-            <label for="content">邮件内容</label>
-            <textarea id="content" placeholder="输入邮件内容，支持HTML格式"></textarea>
+          <h3 class="section-title">订阅用户列表</h3>
+          <div class="subscribers-list" id="subscribers-list">
+            <div class="loading-state">加载中...</div>
           </div>
         </div>
+      </div>
 
-        <div class="form-actions">
-          <a href="/admin-settings" class="btn-back">&larr; 返回</a>
-          <button type="submit" class="btn btn-primary">发送邮件</button>
-        </div>
-      </form>
-    </div>
-  </main></div>
+      <div class="form-card">
+        <form id="email-form">
+          <div class="form-section">
+            <h3 class="section-title">发送邮件</h3>
+
+            <div class="form-group">
+              <label for="subject">邮件主题</label>
+              <input type="text" id="subject" placeholder="输入邮件主题">
+            </div>
+
+            <div class="form-group">
+              <label for="content">邮件内容</label>
+              <textarea id="content" placeholder="输入邮件内容，支持HTML格式"></textarea>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <a href="/admin/settings" class="btn-back">&larr; 返回</a>
+            <button type="submit" class="btn btn-primary" id="btn-send-email">发送邮件</button>
+          </div>
+        </form>
+      </div>
+    </main>
+  </div>
 
   <script>
     /**
@@ -72,96 +77,96 @@
       return SafeHtml.escapeHtml(text);
     }
 
-    // 加载设置
-    async function loadSettings() {
-      try {
-        const response = await fetch('/api/settings', { credentials: 'include' });
-        if (!response.ok && response.status === 401) {
-          window.location.href = '/login';
-          return;
-        }
-        const settings = await response.json();
+    /** 列表三态：加载中 / 空 / 错误（带重试）。 */
+    function setSubscribersHtml(html) {
+      document.getElementById('subscribers-list').innerHTML = html;
+    }
 
-        if (settings.companyName) {
-          document.getElementById('header-logo-text').textContent = ' ' + settings.companyName + ' 管理后台';
-          document.title = settings.companyName + ' - 邮件订阅管理';
-        }
+    function renderLoadingState() {
+      setSubscribersHtml('<div class="loading-state">加载中...</div>');
+    }
 
-        // 更新头部Logo
-        // Logo 地址先过白名单再转义 —— 管理员可控的字段不能直接拼进 HTML。
-        const logoUrl = SafeHtml.escapeHtml(SafeHtml.safeImageUrl(settings.logo));
-        if (logoUrl) {
-          document.getElementById('header-logo-icon').outerHTML =
-            '<img src="' + logoUrl + '?t=' + Date.now() + '" alt="Logo" id="header-logo-icon" style="height:40px;width:auto;">';
-        }
-
-        // 应用主题
-        if (settings.siteTheme) {
-          document.documentElement.setAttribute('data-theme', settings.siteTheme);
-        }
-      } catch (error) {
-        console.error('Error loading settings:', error);
-      }
+    function renderErrorState(message) {
+      setSubscribersHtml(
+        '<div class="empty-state error">订阅用户加载失败：' + escapeHtml(message || '未知错误') +
+        '<div><button type="button" class="btn btn-secondary btn-sm" data-action="reload">重试</button></div></div>'
+      );
     }
 
     // 加载订阅者列表
     async function loadSubscribers() {
+      renderLoadingState();
       try {
-        const response = await fetch('/api/subscribers', { credentials: 'include' });
-        const subscribers = await response.json();
+        const data = await AdminCore.api('/api/subscribers');
+        const subscribers = Array.isArray(data) ? data : ((data && data.subscribers) || []);
 
         document.getElementById('subscriber-count').textContent = subscribers.length;
 
         if (subscribers.length === 0) {
-          document.getElementById('subscribers-list').innerHTML =
-            '<div style="padding: 20px; text-align: center; color: var(--text-light);">暂无订阅用户</div>';
+          setSubscribersHtml('<div class="empty-state">暂无订阅用户</div>');
           return;
         }
 
-        document.getElementById('subscribers-list').innerHTML = subscribers.map(s => `
-          <div class="subscriber-item">
-            <span class="subscriber-email">${escapeHtml(s.email)}</span>
-            <span class="subscriber-date">${escapeHtml(new Date(s.created_at).toLocaleDateString())}</span>
-          </div>
-        `).join('');
+        setSubscribersHtml(subscribers.map(s => (
+          '<div class="subscriber-item">' +
+            '<span class="subscriber-email">' + escapeHtml(s.email) + '</span>' +
+            '<span class="subscriber-date">' + escapeHtml(formatDate(s.created_at || s.createdAt)) + '</span>' +
+          '</div>'
+        )).join(''));
       } catch (error) {
-        console.error('Error loading subscribers:', error);
-        document.getElementById('subscribers-list').innerHTML =
-          '<div style="padding: 20px; text-align: center; color: var(--text-light);">加载失败</div>';
+        console.error('加载订阅用户失败:', error);
+        if (error && error.isAuthError) return;
+        renderErrorState(error && error.message);
+        showMessage('加载订阅用户失败', 'error');
       }
+    }
+
+    /** 日期格式化：接口给的是 MySQL 时间字符串，非法值原样返回。 */
+    function formatDate(value) {
+      if (!value) return '';
+      const date = new Date(value);
+      if (isNaN(date.getTime())) return String(value).slice(0, 10);
+      return date.toLocaleDateString();
     }
 
     // 发送邮件
     document.getElementById('email-form').addEventListener('submit', async (e) => {
       e.preventDefault();
 
-      const subject = document.getElementById('subject').value;
-      const content = document.getElementById('content').value;
+      const subject = document.getElementById('subject').value.trim();
+      const content = document.getElementById('content').value.trim();
+      const button = document.getElementById('btn-send-email');
 
       if (!subject || !content) {
         showMessage('请填写邮件主题和内容', 'error');
+        AdminCore.toast('请填写邮件主题和内容', 'error');
         return;
       }
 
-      try {
-        const response = await fetch('/api/send-email', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ subject, content }),
-          credentials: 'include'
-        });
-        const data = await response.json();
-
-        if (response.ok) {
-          showMessage(data.message, 'success');
+      await AdminCore.withBusy(button, async () => {
+        try {
+          const data = await AdminCore.api('/api/send-email', {
+            method: 'POST',
+            body: { subject, content }
+          });
+          showMessage((data && data.message) || '邮件已发送', 'success');
           document.getElementById('subject').value = '';
           document.getElementById('content').value = '';
-        } else {
-          showMessage(data.error || '发送失败', 'error');
+        } catch (error) {
+          console.error('发送邮件失败:', error);
+          if (error && error.isAuthError) return;
+          const msg = '发送失败：' + ((error && error.message) || '未知错误');
+          showMessage(msg, 'error');
+          AdminCore.toast(msg, 'error');
         }
-      } catch (error) {
-        showMessage('发送失败，请稍后重试', 'error');
-      }
+      }, '发送中...');
+    });
+
+    // 列表按钮统一走事件委托
+    document.getElementById('subscribers-list').addEventListener('click', function(e) {
+      const btn = e.target.closest('button[data-action="reload"]');
+      if (!btn) return;
+      loadSubscribers();
     });
 
     function showMessage(text, type) {
@@ -172,37 +177,12 @@
     }
 
     // 初始化
-    document.addEventListener('DOMContentLoaded', () => {
-      loadSettings();
+    document.addEventListener('DOMContentLoaded', function() {
       loadSubscribers();
     });
-
-    // 侧边栏子菜单切换
-    function toggleSidebarSubmenu(link) {
-      const submenu = link.nextElementSibling;
-      if (submenu && submenu.classList.contains('sidebar-submenu')) {
-        submenu.classList.toggle('open');
-        link.classList.toggle('open');
-      }
-    }
-
-    // 高亮当前页面
-    const currentPath = window.location.pathname;
-    document.querySelectorAll('.sidebar-nav a').forEach(link => {
-      const href = link.getAttribute('href');
-      if (href === currentPath || href === currentPath + '/') {
-        link.classList.add('active');
-        const submenu = link.closest('.sidebar-submenu');
-        if (submenu) {
-          submenu.classList.add('open');
-          const parentLink = submenu.previousElementSibling;
-          if (parentLink) parentLink.classList.add('open');
-        }
-      }
-    });
   </script>
-  <script src="/js/admin-theme.js" defer></script>
-  <script src="/js/lucide-icons.js"></script>
-  <script src="/js/admin-sidebar.js?v=20260622-2300" defer></script>
+  <script src="/js/admin-theme.js?v=20261222c" defer></script>
+  <script src="/js/lucide-icons.js?v=20261222c"></script>
+  <script src="/js/admin-sidebar.js?v=20261222c" defer></script>
 </body>
 </html>

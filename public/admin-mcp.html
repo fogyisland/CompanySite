@@ -7,19 +7,26 @@
   <link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/themes/theme-variables.css">
-  <link rel="stylesheet" href="/css/pages/admin.css?v=20260623-1503">
-  <link rel="stylesheet" href="/css/admin-theme.css?v=20260623-1503">
-  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20260622-1700">
+  <link rel="stylesheet" href="/css/pages/admin.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-theme.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20261222b">
   <!-- 安全渲染工具：转义 / 地址白名单的唯一事实来源（public/js/safe-html.js） -->
-  <script src="/js/safe-html.js?v=1"></script>
+  <script src="/js/safe-html.js?v=20261222c"></script>
+  <script src="/js/toast.js?v=20261222c"></script>
+  <script src="/js/admin-core.js?v=20261222c"></script>
 </head>
 <body>
   <div class="admin-layout">
     <main class="admin-main settings-page">
-      <h1 class="page-title">MCP设置</h1>
-      <p class="page-desc">配置 MCP（Model Context Protocol）端点，并申请 / 吊销 AI 工具访问令牌</p>
-
-      <div class="alert" id="message"></div>
+      <div class="page-header">
+        <div>
+          <h1>MCP设置</h1>
+          <p class="page-desc">配置 MCP（Model Context Protocol）端点，并申请 / 吊销 AI 工具访问令牌</p>
+        </div>
+        <div class="admin-actions">
+          <a href="/admin" class="btn btn-outline btn-small">返回概览</a>
+        </div>
+      </div>
 
       <!-- 端点概览 -->
       <div class="settings-card">
@@ -45,12 +52,12 @@
           </div>
 
           <div class="field">
-            <label>端点地址</label>
-            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <label for="endpoint-url">端点地址</label>
+            <div class="input-with-actions">
               <input type="text" id="endpoint-url" readonly style="flex:1;min-width:260px;">
-              <button class="btn-secondary" type="button" onclick="copyText(document.getElementById('endpoint-url').value, '端点地址已复制')">复制</button>
+              <button class="btn-secondary" type="button" id="btn-copy-endpoint">复制</button>
             </div>
-            <p class="field-hint">传输：MCP Streamable HTTP（POST）。客户端需带上 <code>Authorization: Bearer <令牌></code> 请求头。</p>
+            <p class="field-hint">传输：MCP Streamable HTTP（POST）。客户端需带上 <code>Authorization: Bearer &lt;令牌&gt;</code> 请求头。</p>
           </div>
         </div>
       </div>
@@ -60,8 +67,8 @@
         <div class="settings-group">
           <h3 class="settings-heading">MCP设置</h3>
           <div class="field">
-            <label style="display:flex;align-items:center;gap:8px;">
-              <input type="checkbox" id="mcp-enabled" style="width:auto;">
+            <label class="checkbox-field" for="mcp-enabled">
+              <input type="checkbox" id="mcp-enabled">
               <span>启用 MCP 端点</span>
             </label>
             <p class="field-hint">关闭后 /mcp 一律返回 503（fail-closed），AI 工具无法访问。修改立即生效，无需重启。</p>
@@ -75,7 +82,7 @@
             </p>
           </div>
           <div class="field-row" style="margin-top:16px;">
-            <button class="btn-primary" type="button" onclick="saveConfig()">保存设置</button>
+            <button class="btn-primary" type="button" id="btn-save-config">保存设置</button>
           </div>
         </div>
       </div>
@@ -85,16 +92,21 @@
         <div class="settings-group">
           <h3 class="settings-heading">主令牌</h3>
           <div class="field">
-            <label>当前主令牌</label>
-            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-              <input type="text" id="master-token-value" readonly style="flex:1;min-width:260px;font-family:monospace;" placeholder="尚未生成">
-              <button class="btn-secondary" type="button" onclick="revealMasterToken()">显示明文</button>
-              <button class="btn-secondary" type="button" onclick="copyMasterToken()">复制</button>
+            <label for="master-token-value">当前主令牌</label>
+            <div class="input-with-actions">
+              <input type="password" id="master-token-value" readonly autocomplete="off" spellcheck="false"
+                     style="flex:1;min-width:260px;font-family:monospace;" placeholder="尚未生成">
+              <button class="btn-secondary" type="button" id="btn-reveal-master">显示明文</button>
+              <button class="btn-secondary" type="button" id="btn-copy-master">复制</button>
             </div>
             <p class="field-hint" id="master-token-hint">加载中…</p>
+            <p class="field-hint">
+              明文默认不进入页面：只有点「显示明文」或「复制」时才会向服务端单独请求，
+              显示 30 秒后自动收回掩码。
+            </p>
           </div>
           <div class="field-row" style="margin-top:16px;">
-            <button class="btn-primary" type="button" id="btn-master-token" onclick="generateMasterToken()">生成主令牌</button>
+            <button class="btn-primary" type="button" id="btn-master-token">生成主令牌</button>
           </div>
           <p class="field-hint">
             主令牌拥有<strong>全部权限</strong>，用途是「逃生口」—— 万一后台签发的令牌全部吊光了，
@@ -116,21 +128,21 @@
             <p class="field-hint">仅用于自己辨认，令牌本身与名称无关。</p>
           </div>
           <div class="field">
-            <label>权限范围</label>
-            <label style="display:flex;align-items:center;gap:8px;">
-              <input type="checkbox" id="scope-read" style="width:auto;" checked>
+            <label for="scope-read">权限范围</label>
+            <label class="checkbox-field" for="scope-read">
+              <input type="checkbox" id="scope-read" checked>
               <span>读取动态（list_news / get_news）</span>
             </label>
-            <label style="display:flex;align-items:center;gap:8px;margin-top:8px;">
-              <input type="checkbox" id="scope-write" style="width:auto;">
+            <label class="checkbox-field" for="scope-write" style="margin-top:8px;">
+              <input type="checkbox" id="scope-write">
               <span>写入动态（新建 / 修改 / 发布 / 撤稿）</span>
             </label>
-            <label style="display:flex;align-items:center;gap:8px;margin-top:8px;">
-              <input type="checkbox" id="scope-product-read" style="width:auto;">
+            <label class="checkbox-field" for="scope-product-read" style="margin-top:8px;">
+              <input type="checkbox" id="scope-product-read">
               <span>读取产品（列产品 / 读详情 / 读产品文档）</span>
             </label>
-            <label style="display:flex;align-items:center;gap:8px;margin-top:8px;">
-              <input type="checkbox" id="scope-product-write" style="width:auto;">
+            <label class="checkbox-field" for="scope-product-write" style="margin-top:8px;">
+              <input type="checkbox" id="scope-product-write">
               <span>写入产品与产品文档（新建 / 修改 / 发布文档）</span>
             </label>
             <p class="field-hint">勾选「写入」会自动包含同族的「读取」。没勾选的权限不会出现在该令牌的工具列表里。</p>
@@ -147,15 +159,16 @@
             </select>
           </div>
           <div class="field-row" style="margin-top:16px;">
-            <button class="btn-primary" type="button" onclick="createToken()">申请令牌</button>
+            <button class="btn-primary" type="button" id="btn-create-token">申请令牌</button>
           </div>
 
           <!-- 新签发的令牌：明文只在这里出现一次 -->
-          <div class="field" id="issued-token-box" style="display:none;">
+          <div class="field" id="issued-token-box" hidden>
             <label for="issued-token">新令牌（仅显示一次，请立刻复制）</label>
-            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-              <input type="text" id="issued-token" readonly style="flex:1;min-width:260px;font-family:monospace;">
-              <button class="btn-secondary" type="button" onclick="copyText(document.getElementById('issued-token').value, '令牌已复制到剪贴板')">复制</button>
+            <div class="input-with-actions">
+              <input type="text" id="issued-token" readonly autocomplete="off" spellcheck="false"
+                     style="flex:1;min-width:260px;font-family:monospace;">
+              <button class="btn-secondary" type="button" id="btn-copy-issued">复制</button>
             </div>
             <p class="field-hint">离开本页面后无法再次查看（服务器只保存 sha256 摘要）。遗失了请吊销并重新申请。</p>
           </div>
@@ -167,23 +180,25 @@
         <div class="settings-group">
           <h3 class="settings-heading">令牌列表</h3>
           <div class="field">
-            <table class="data-table" id="token-table">
-              <thead>
-                <tr>
-                  <th>名称</th>
-                  <th>前缀</th>
-                  <th>权限</th>
-                  <th>创建时间</th>
-                  <th>最后使用</th>
-                  <th>过期时间</th>
-                  <th>状态</th>
-                  <th>操作</th>
-                </tr>
-              </thead>
-              <tbody id="token-tbody">
-                <tr><td colspan="8">加载中…</td></tr>
-              </tbody>
-            </table>
+            <div class="table-container">
+              <table class="data-table" id="token-table">
+                <thead>
+                  <tr>
+                    <th scope="col">名称</th>
+                    <th scope="col">前缀</th>
+                    <th scope="col">权限</th>
+                    <th scope="col">创建时间</th>
+                    <th scope="col">最后使用</th>
+                    <th scope="col">过期时间</th>
+                    <th scope="col">状态</th>
+                    <th scope="col">操作</th>
+                  </tr>
+                </thead>
+                <tbody id="token-tbody">
+                  <tr><td colspan="8" class="loading-state">加载中…</td></tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       </div>
@@ -194,17 +209,17 @@
           <h3 class="settings-heading">使用说明</h3>
           <div class="field">
             <p><strong>Claude Code（命令行）</strong></p>
-            <pre style="overflow-x:auto;background:#f6f8fa;padding:12px;border-radius:6px;font-size:12px;">claude mcp add --transport http booming-news https://www.booming.one/mcp \
-  --header "Authorization: Bearer <你申请的令牌>"</pre>
+            <pre class="code-block">claude mcp add --transport http booming-news https://www.booming.one/mcp \
+  --header "Authorization: Bearer &lt;你申请的令牌&gt;"</pre>
           </div>
           <div class="field">
             <p><strong>Claude Desktop / 其它 MCP 客户端</strong></p>
-            <pre style="overflow-x:auto;background:#f6f8fa;padding:12px;border-radius:6px;font-size:12px;">{
+            <pre class="code-block">{
   "mcpServers": {
     "booming-news": {
       "type": "http",
       "url": "https://www.booming.one/mcp",
-      "headers": { "Authorization": "Bearer <你申请的令牌>" }
+      "headers": { "Authorization": "Bearer &lt;你申请的令牌&gt;" }
     }
   }
 }</pre>
@@ -226,346 +241,455 @@
           </div>
         </div>
       </div>
-
-      <div class="form-actions-back">
-        <a href="/admin-product" class="link-back">← 返回</a>
-      </div>
     </main>
   </div>
 
   <script>
-    const SCOPE_LABELS = {
-      'news:read': '读取动态',
-      'news:write': '写入动态',
-      'product:read': '读取产品',
-      'product:write': '写入产品'
-    };
+    (function () {
+      'use strict';
 
-    /**
-     * HTML 转义 —— 统一走 SafeHtml（public/js/safe-html.js），那里是唯一事实来源。
-     *
-     * 原先这里分成 escapeHtml（只转义 & < >）与 escapeAttr（再补引号）两个函数：
-     * 分成两个就意味着每个调用点都要自己判断「现在是在文本里还是在属性里」，
-     * 漏判一次就是一个属性上下文突破。现在两个函数是同一套规则。
-     */
-    function escapeHtml(text) {
-      return SafeHtml.escapeHtml(text);
-    }
+      var SCOPE_LABELS = {
+        'news:read': '读取动态',
+        'news:write': '写入动态',
+        'product:read': '读取产品',
+        'product:write': '写入产品'
+      };
 
-    function escapeAttr(text) {
-      return SafeHtml.escapeAttr(text);
-    }
+      /** 明文显示后自动收回掩码的等待时间（毫秒） */
+      var REVEAL_TIMEOUT = 30000;
 
-    function showMessage(text, type) {
-      const msg = document.getElementById('message');
-      msg.textContent = text;
-      msg.className = 'alert alert-' + type;
-      msg.style.display = 'block';
-      setTimeout(() => { msg.style.display = 'none'; }, 5000);
-    }
+      var masterToken = {
+        configured: false,
+        masked: '',
+        plain: '',
+        source: 'none',
+        rotatedAt: null,
+        revealed: false
+      };
 
-    function formatTime(value) {
-      if (!value) return '—';
-      const date = new Date(value);
-      if (Number.isNaN(date.getTime())) return '—';
-      const pad = (n) => String(n).padStart(2, '0');
-      return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) +
-        ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
-    }
+      var revealTimer = null;
 
-    function statusBadge(status) {
-      if (status === 'active') return '<span class="badge badge-success">有效</span>';
-      if (status === 'revoked') return '<span class="badge badge-danger">已吊销</span>';
-      if (status === 'expired') return '<span class="badge badge-neutral">已过期</span>';
-      return '<span class="badge badge-neutral">未知</span>';
-    }
-
-    async function copyText(text, successText) {
-      if (!text) {
-        showMessage('没有可复制的内容', 'error');
-        return;
+      /**
+       * HTML 转义 —— 统一走 SafeHtml（public/js/safe-html.js），那里是唯一事实来源。
+       */
+      function escapeHtml(text) {
+        return SafeHtml.escapeHtml(text);
       }
-      try {
-        await navigator.clipboard.writeText(text);
-        showMessage(successText || '已复制', 'success');
-      } catch (error) {
-        console.error('复制失败:', error);
-        showMessage('复制失败，请手动选中复制', 'error');
-      }
-    }
 
-    async function loadConfig() {
-      try {
-        const response = await fetch('/api/admin/mcp/config', { credentials: 'include' });
-        if (response.status === 401) {
-          window.location.href = '/login';
+      function formatTime(value) {
+        if (!value) return '—';
+        var date = new Date(value);
+        if (Number.isNaN(date.getTime())) return '—';
+        var pad = function (n) { return String(n).padStart(2, '0'); };
+        return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) +
+          ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes()) + ':' + pad(date.getSeconds());
+      }
+
+      function statusBadge(status) {
+        if (status === 'active') return '<span class="badge badge-success">有效</span>';
+        if (status === 'revoked') return '<span class="badge badge-danger">已吊销</span>';
+        if (status === 'expired') return '<span class="badge badge-neutral">已过期</span>';
+        return '<span class="badge badge-neutral">未知</span>';
+      }
+
+      async function copyText(text, successText) {
+        if (!text) {
+          AdminCore.toast('没有可复制的内容', 'error');
           return;
         }
-        if (!response.ok) throw new Error('HTTP ' + response.status);
-        const mcpConfig = await response.json();
-
-        const endpointUrl = window.location.origin + (mcpConfig.endpointPath || '/mcp');
-        document.getElementById('endpoint-url').value = endpointUrl;
-        document.getElementById('stat-endpoint').textContent = mcpConfig.enabled ? '已启用' : '已关闭';
-        document.getElementById('stat-master').textContent = mcpConfig.masterToken.configured ? '已配置' : '未配置';
-        document.getElementById('stat-active').textContent = mcpConfig.stats.active;
-        document.getElementById('stat-revoked').textContent = mcpConfig.stats.revoked;
-
-        document.getElementById('mcp-enabled').checked = mcpConfig.enabled !== false;
-        document.getElementById('mcp-allowed-hosts').value = (mcpConfig.allowedHosts || []).join('\n');
-      } catch (error) {
-        console.error('加载 MCP 设置失败:', error);
-        showMessage('加载 MCP 设置失败', 'error');
-      }
-    }
-
-    // ---- 主令牌 ----
-    //
-    // 主令牌与服务端保存的是同一份明文（后台要能随时复制出来），
-    // 因此这里不做掩码缓存 —— 拿到就放在内存里，点「显示明文」直接填进输入框。
-    let masterTokenValue = '';
-    let masterTokenConfigured = false;
-
-    async function loadMasterToken(options) {
-      const reveal = Boolean(options && options.reveal);
-      const input = document.getElementById('master-token-value');
-      const hint = document.getElementById('master-token-hint');
-      const button = document.getElementById('btn-master-token');
-      try {
-        const response = await fetch('/api/admin/mcp/master-token', { credentials: 'include' });
-        if (response.status === 401) {
-          window.location.href = '/login';
-          return;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+          } else {
+            var helper = document.createElement('textarea');
+            helper.value = text;
+            helper.setAttribute('readonly', '');
+            helper.style.position = 'fixed';
+            helper.style.opacity = '0';
+            document.body.appendChild(helper);
+            helper.select();
+            var ok = document.execCommand('copy');
+            document.body.removeChild(helper);
+            if (!ok) throw new Error('execCommand 复制失败');
+          }
+          AdminCore.toast(successText || '已复制', 'success');
+        } catch (error) {
+          console.error('复制失败:', error);
+          AdminCore.toast('复制失败，请手动选中复制', 'error');
         }
-        if (!response.ok) throw new Error('HTTP ' + response.status);
-        const data = await response.json();
+      }
 
-        masterTokenConfigured = Boolean(data.configured);
-        masterTokenValue = data.token || '';
-        input.value = masterTokenValue ? (reveal ? masterTokenValue : data.masked || '') : '';
-        input.placeholder = masterTokenConfigured ? '已配置（点「显示明文」查看全文）' : '尚未生成';
-        button.textContent = masterTokenConfigured ? '轮换主令牌' : '生成主令牌';
+      // ---- MCP 配置 ----
 
-        if (!masterTokenConfigured) {
+      async function loadConfig() {
+        try {
+          var mcpConfig = await AdminCore.api('/api/admin/mcp/config');
+
+          var endpointUrl = window.location.origin + (mcpConfig.endpointPath || '/mcp');
+          document.getElementById('endpoint-url').value = endpointUrl;
+          document.getElementById('stat-endpoint').textContent = mcpConfig.enabled ? '已启用' : '已关闭';
+          document.getElementById('stat-master').textContent =
+            (mcpConfig.masterToken && mcpConfig.masterToken.configured) ? '已配置' : '未配置';
+          document.getElementById('stat-active').textContent = (mcpConfig.stats && mcpConfig.stats.active) || 0;
+          document.getElementById('stat-revoked').textContent = (mcpConfig.stats && mcpConfig.stats.revoked) || 0;
+
+          document.getElementById('mcp-enabled').checked = mcpConfig.enabled !== false;
+          document.getElementById('mcp-allowed-hosts').value = (mcpConfig.allowedHosts || []).join('\n');
+        } catch (error) {
+          console.error('加载 MCP 设置失败:', error);
+          AdminCore.toast('加载 MCP 设置失败：' + (error.message || '未知错误'), 'error');
+        }
+      }
+
+      // ---- 主令牌 ----
+      //
+      // 主令牌与服务端保存的是同一份明文，但它**不再随页面加载进入内存**：
+      // 加载时只取掩码；只有点「显示明文」/「复制」才单独请求 ?reveal=1 取明文。
+      // 明文显示 30 秒后自动收回掩码并从内存里清掉。
+
+      function renderMasterToken() {
+        var input = document.getElementById('master-token-value');
+        var revealBtn = document.getElementById('btn-reveal-master');
+        var button = document.getElementById('btn-master-token');
+        var hint = document.getElementById('master-token-hint');
+
+        input.type = masterToken.revealed ? 'text' : 'password';
+        input.value = masterToken.revealed ? masterToken.plain : masterToken.masked;
+        input.placeholder = masterToken.configured ? '已配置（点「显示明文」查看全文）' : '尚未生成';
+
+        revealBtn.textContent = masterToken.revealed ? '隐藏' : '显示明文';
+        revealBtn.disabled = !masterToken.configured;
+        button.textContent = masterToken.configured ? '轮换主令牌' : '生成主令牌';
+
+        if (!masterToken.configured) {
           hint.textContent = '尚未生成主令牌。此时若后台也没有任何有效令牌，/mcp 会返回 503（fail-closed）。';
-        } else if (data.source === 'database') {
-          hint.textContent = '主令牌已生成，存放在数据库里（可随时复制）。'
-            + (data.rotatedAt ? '最近一次轮换：' + formatTime(data.rotatedAt) : '');
+        } else if (masterToken.source === 'database') {
+          hint.textContent = '主令牌已生成，存放在数据库里（可随时复制）。掩码：' + (masterToken.masked || '—') +
+            (masterToken.rotatedAt ? '。最近一次轮换：' + formatTime(masterToken.rotatedAt) : '');
         } else {
-          hint.textContent = '当前主令牌来自环境变量 MCP_TOKEN（存量兼容）。在下方生成后会立即接管。';
+          hint.textContent = '当前主令牌来自环境变量 MCP_TOKEN（存量兼容）。在下方生成后会立即接管。掩码：' +
+            (masterToken.masked || '—');
         }
-      } catch (error) {
-        console.error('加载主令牌失败:', error);
-        hint.textContent = '主令牌状态加载失败，请刷新页面重试。';
       }
-    }
 
-    async function revealMasterToken() {
-      await loadMasterToken({ reveal: true });
-    }
-
-    async function copyMasterToken() {
-      if (!masterTokenValue) {
-        await loadMasterToken({ reveal: true });
+      function scheduleAutoMask() {
+        if (revealTimer) clearTimeout(revealTimer);
+        revealTimer = setTimeout(function () {
+          if (!masterToken.revealed) return;
+          masterToken.revealed = false;
+          masterToken.plain = '';
+          renderMasterToken();
+          AdminCore.toast('主令牌明文已自动隐藏', 'info');
+        }, REVEAL_TIMEOUT);
       }
-      if (!masterTokenValue) {
-        showMessage('还没有主令牌，请先生成', 'error');
-        return;
+
+      /**
+       * 取主令牌。
+       * @param {{reveal?: boolean}} [options] reveal=true 时才请求 ?reveal=1 拿明文
+       */
+      async function loadMasterToken(options) {
+        var reveal = Boolean(options && options.reveal);
+        var url = '/api/admin/mcp/master-token' + (reveal ? '?reveal=1' : '');
+        var data = await AdminCore.api(url);
+
+        masterToken.configured = Boolean(data.configured);
+        masterToken.masked = data.masked || '';
+        masterToken.source = data.source || 'none';
+        masterToken.rotatedAt = data.rotatedAt || null;
+
+        if (reveal) {
+          if (!data.token) {
+            throw new Error('服务端未返回明文令牌（请确认后端已支持 ?reveal=1）');
+          }
+          masterToken.plain = String(data.token);
+          masterToken.revealed = true;
+          scheduleAutoMask();
+        } else {
+          // 不 reveal 时**不读取** token 字段：明文不进内存
+          masterToken.plain = '';
+          masterToken.revealed = false;
+        }
+
+        renderMasterToken();
+        return data;
       }
-      await copyText(masterTokenValue, '主令牌已复制到剪贴板');
-    }
 
-    async function generateMasterToken() {
-      const rotating = masterTokenConfigured;
-      const confirmed = window.confirm(rotating
-        ? '确定要轮换主令牌吗？\n\n轮换后旧令牌立即作废，已经配到 AI 客户端里的旧令牌会当场失效，需要重新分发。'
-        : '确定要生成主令牌吗？\n\n主令牌拥有全部权限，请只在必要时使用。');
-      if (!confirmed) return;
+      async function toggleMasterTokenReveal() {
+        var revealBtn = document.getElementById('btn-reveal-master');
+        if (masterToken.revealed) {
+          masterToken.revealed = false;
+          masterToken.plain = '';
+          if (revealTimer) clearTimeout(revealTimer);
+          renderMasterToken();
+          return;
+        }
+        await AdminCore.withBusy(revealBtn, async function () {
+          try {
+            await loadMasterToken({ reveal: true });
+            AdminCore.toast('已显示主令牌明文，30 秒后自动隐藏', 'warn');
+          } catch (error) {
+            console.error('读取主令牌明文失败:', error);
+            AdminCore.toast('读取失败：' + (error.message || '未知错误'), 'error');
+          }
+        }, '读取中…');
+        // withBusy 结束时会还原按钮原文，这里按最终状态再刷一次
+        renderMasterToken();
+      }
 
-      try {
-        const response = await fetch('/api/admin/mcp/master-token', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify({ confirm: rotating })
+      async function copyMasterToken() {
+        var copyBtn = document.getElementById('btn-copy-master');
+        await AdminCore.withBusy(copyBtn, async function () {
+          var data;
+          try {
+            // 只有复制这一刻才去请求明文
+            data = await AdminCore.api('/api/admin/mcp/master-token?reveal=1');
+          } catch (error) {
+            AdminCore.toast('读取主令牌失败：' + (error.message || '未知错误'), 'error');
+            return;
+          }
+          if (!data || !data.token) {
+            AdminCore.toast('服务端未返回明文令牌，无法复制', 'error');
+            return;
+          }
+          await copyText(String(data.token), '主令牌已复制到剪贴板');
+        }, '读取中…');
+      }
+
+      async function generateMasterToken() {
+        var rotating = masterToken.configured;
+        var confirmed = window.confirm(rotating
+          ? '确定要轮换主令牌吗？\n\n轮换后旧令牌立即作废，已经配到 AI 客户端里的旧令牌会当场失效，需要重新分发。'
+          : '确定要生成主令牌吗？\n\n主令牌拥有全部权限，请只在必要时使用。');
+        if (!confirmed) return;
+
+        var button = document.getElementById('btn-master-token');
+        await AdminCore.withBusy(button, async function () {
+          try {
+            var data = await AdminCore.api('/api/admin/mcp/master-token', {
+              method: 'POST',
+              body: { confirm: rotating }
+            });
+            if (!data || !data.token) {
+              AdminCore.toast('生成失败：服务端未返回令牌明文', 'error');
+              return;
+            }
+            masterToken.configured = true;
+            masterToken.masked = data.masked || '';
+            masterToken.plain = String(data.token);
+            masterToken.revealed = true;
+            masterToken.source = 'database';
+            scheduleAutoMask();
+            renderMasterToken();
+            AdminCore.toast(data.message || '主令牌已生成，请立刻复制保存', 'success');
+            await loadConfig();
+          } catch (error) {
+            console.error('生成主令牌失败:', error);
+            AdminCore.toast('生成失败：' + (error.message || '未知错误'), 'error');
+          }
+        }, '生成中…');
+        // withBusy 结束时会还原按钮原文，这里按最终状态再刷一次
+        renderMasterToken();
+      }
+
+      // ---- 令牌列表 ----
+
+      async function loadTokens() {
+        var tbody = document.getElementById('token-tbody');
+        tbody.innerHTML = '<tr><td colspan="8" class="loading-state">加载中…</td></tr>';
+        try {
+          var data = await AdminCore.api('/api/admin/mcp/tokens');
+          var tokens = (data && data.tokens) || [];
+
+          if (!tokens.length) {
+            tbody.innerHTML = '<tr><td colspan="8" class="empty-state">还没有任何令牌，请在上方「申请令牌」签发一枚。</td></tr>';
+            return;
+          }
+
+          tbody.innerHTML = tokens.map(function (token) {
+            var scopes = (token.scopes || []).map(function (scope) {
+              return '<span class="badge ' + (scope.endsWith(':write') ? 'badge-warning' : 'badge-info') + '">' +
+                escapeHtml(SCOPE_LABELS[scope] || scope) + '</span>';
+            }).join(' ');
+            var action = token.status === 'active'
+              ? '<button class="btn-secondary js-revoke" type="button" data-token-id="' +
+                escapeHtml(String(token.id)) + '" data-token-name="' + escapeHtml(token.name) + '">吊销</button>'
+              : '<span class="placeholder">—</span>';
+            return '<tr>' +
+              '<td>' + escapeHtml(token.name) + '</td>' +
+              '<td><code>' + escapeHtml(token.tokenPrefix) + '</code></td>' +
+              '<td>' + (scopes || '<span class="placeholder">—</span>') + '</td>' +
+              '<td>' + escapeHtml(formatTime(token.createdAt)) + '</td>' +
+              '<td>' + escapeHtml(formatTime(token.lastUsedAt)) + '</td>' +
+              '<td>' + escapeHtml(token.expiresAt ? formatTime(token.expiresAt) : '永不过期') + '</td>' +
+              '<td>' + statusBadge(token.status) + '</td>' +
+              '<td>' + action + '</td>' +
+              '</tr>';
+          }).join('');
+        } catch (error) {
+          console.error('加载令牌列表失败:', error);
+          tbody.innerHTML = '<tr><td colspan="8" class="empty-state error">加载失败：' +
+            escapeHtml(error.message || '未知错误') +
+            ' <button type="button" class="btn btn-secondary btn-sm" data-retry>重试</button></td></tr>';
+        }
+      }
+
+      async function saveConfig() {
+        var enabled = document.getElementById('mcp-enabled').checked;
+        var rawHosts = document.getElementById('mcp-allowed-hosts').value
+          .split(/[\n,]+/)
+          .map(function (host) { return host.trim(); })
+          .filter(Boolean);
+
+        // 关闭 MCP 之后 /mcp 一律 503 —— 属于「会影响线上可用性」的操作，必须二次确认
+        if (!enabled) {
+          var ok = window.confirm(
+            '确定要关闭 MCP 端点吗？\n\n关闭后 /mcp 一律返回 503，AI 工具将无法访问本站，直到再次手动开启。'
+          );
+          if (!ok) {
+            document.getElementById('mcp-enabled').checked = true;
+            return;
+          }
+        }
+
+        var button = document.getElementById('btn-save-config');
+        await AdminCore.withBusy(button, async function () {
+          try {
+            await AdminCore.api('/api/admin/mcp/config', {
+              method: 'PUT',
+              body: { enabled: enabled, allowedHosts: rawHosts }
+            });
+            AdminCore.toast('MCP 设置已保存，立即生效', 'success');
+            await loadConfig();
+          } catch (error) {
+            console.error('保存 MCP 设置失败:', error);
+            AdminCore.toast('保存失败：' + (error.message || '未知错误'), 'error');
+          }
+        }, '保存中…');
+      }
+
+      async function createToken() {
+        var nameInput = document.getElementById('token-name');
+        var name = nameInput.value.trim();
+        if (!name) {
+          AdminCore.toast('请填写令牌用途（名称）', 'error');
+          nameInput.focus();
+          return;
+        }
+
+        var scopes = [];
+        if (document.getElementById('scope-read').checked) scopes.push('news:read');
+        if (document.getElementById('scope-write').checked) scopes.push('news:write');
+        if (document.getElementById('scope-product-read').checked) scopes.push('product:read');
+        if (document.getElementById('scope-product-write').checked) scopes.push('product:write');
+        if (scopes.length === 0) {
+          AdminCore.toast('至少需要选择一项权限范围', 'error');
+          return;
+        }
+
+        var expiresInDays = Number(document.getElementById('token-expires').value);
+
+        if (expiresInDays === 0) {
+          var ok = window.confirm(
+            '确定要签发一枚「永不过期」的令牌吗？\n\n永不过期的令牌一旦泄露，只能靠手动吊销来止损。'
+          );
+          if (!ok) return;
+        }
+
+        var button = document.getElementById('btn-create-token');
+        await AdminCore.withBusy(button, async function () {
+          try {
+            var data = await AdminCore.api('/api/admin/mcp/tokens', {
+              method: 'POST',
+              body: { name: name, scopes: scopes, expiresInDays: expiresInDays }
+            });
+
+            if (!data || !data.token) {
+              AdminCore.toast('申请失败：服务端未返回令牌明文', 'error');
+              return;
+            }
+
+            document.getElementById('issued-token').value = String(data.token);
+            document.getElementById('issued-token-box').hidden = false;
+            nameInput.value = '';
+            AdminCore.toast('令牌已签发，请立刻复制保存', 'success');
+            await loadTokens();
+            await loadConfig();
+          } catch (error) {
+            console.error('申请令牌失败:', error);
+            AdminCore.toast('申请失败：' + (error.message || '未知错误'), 'error');
+          }
+        }, '签发中…');
+      }
+
+      async function revokeToken(id, name) {
+        var confirmed = window.confirm(
+          '确定吊销令牌「' + name + '」吗？\n\n吊销后该令牌立即失效，使用它的 AI 工具会收到 401。此操作不可撤销。'
+        );
+        if (!confirmed) return;
+
+        try {
+          await AdminCore.api('/api/admin/mcp/tokens/' + encodeURIComponent(String(id)) + '/revoke', {
+            method: 'POST',
+            body: { confirm: 'REVOKE_TOKEN' }
+          });
+          AdminCore.toast('令牌已吊销', 'success');
+          await loadTokens();
+          await loadConfig();
+        } catch (error) {
+          console.error('吊销令牌失败:', error);
+          AdminCore.toast('吊销失败：' + (error.message || '未知错误'), 'error');
+        }
+      }
+
+      document.addEventListener('DOMContentLoaded', function () {
+        document.getElementById('btn-copy-endpoint').addEventListener('click', function () {
+          copyText(document.getElementById('endpoint-url').value, '端点地址已复制');
         });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) {
-          showMessage(data.error || '生成失败', 'error');
-          return;
-        }
-        masterTokenValue = data.token || '';
-        masterTokenConfigured = true;
-        document.getElementById('master-token-value').value = masterTokenValue;
-        showMessage(data.message || '主令牌已生成，请立刻复制保存', 'success');
-        await loadConfig();
-        await loadMasterToken({ reveal: true });
-      } catch (error) {
-        console.error('生成主令牌失败:', error);
-        showMessage('生成失败', 'error');
-      }
-    }
 
-    async function loadTokens() {
-      const tbody = document.getElementById('token-tbody');
-      try {
-        const response = await fetch('/api/admin/mcp/tokens', { credentials: 'include' });
-        if (response.status === 401) {
-          window.location.href = '/login';
-          return;
-        }
-        if (!response.ok) throw new Error('HTTP ' + response.status);
-        const data = await response.json();
-        const tokens = data.tokens || [];
+        document.getElementById('btn-reveal-master').addEventListener('click', toggleMasterTokenReveal);
+        document.getElementById('btn-copy-master').addEventListener('click', copyMasterToken);
+        document.getElementById('btn-master-token').addEventListener('click', generateMasterToken);
+        document.getElementById('btn-save-config').addEventListener('click', saveConfig);
+        document.getElementById('btn-create-token').addEventListener('click', createToken);
 
-        if (tokens.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="8">还没有任何令牌，请在上方「申请令牌」签发一枚。</td></tr>';
-          return;
-        }
-
-        tbody.innerHTML = tokens.map((token) => {
-          const scopes = (token.scopes || []).map(
-            (scope) => '<span class="badge ' + (scope.endsWith(':write') ? 'badge-warning' : 'badge-info') + '">' +
-              escapeHtml(SCOPE_LABELS[scope] || scope) + '</span>'
-          ).join(' ');
-          const action = token.status === 'active'
-            ? '<button class="btn-secondary js-revoke" type="button" data-token-id="' +
-              escapeAttr(String(token.id)) + '" data-token-name="' + escapeAttr(token.name) + '">吊销</button>'
-            : '<span style="color:#999;">—</span>';
-          return '<tr>' +
-            '<td>' + escapeHtml(token.name) + '</td>' +
-            '<td><code>' + escapeHtml(token.tokenPrefix) + '</code></td>' +
-            '<td>' + (scopes || '—') + '</td>' +
-            '<td>' + escapeHtml(formatTime(token.createdAt)) + '</td>' +
-            '<td>' + escapeHtml(formatTime(token.lastUsedAt)) + '</td>' +
-            '<td>' + escapeHtml(token.expiresAt ? formatTime(token.expiresAt) : '永不过期') + '</td>' +
-            '<td>' + statusBadge(token.status) + '</td>' +
-            '<td>' + action + '</td>' +
-            '</tr>';
-        }).join('');
-      } catch (error) {
-        console.error('加载令牌列表失败:', error);
-        tbody.innerHTML = '<tr><td colspan="8">加载失败，请刷新页面重试。</td></tr>';
-        showMessage('加载令牌列表失败', 'error');
-      }
-    }
-
-    async function saveConfig() {
-      const enabled = document.getElementById('mcp-enabled').checked;
-      const rawHosts = document.getElementById('mcp-allowed-hosts').value
-        .split(/[\n,]+/)
-        .map((host) => host.trim())
-        .filter(Boolean);
-
-      try {
-        const response = await fetch('/api/admin/mcp/config', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify({ enabled: enabled, allowedHosts: rawHosts })
+        document.getElementById('btn-copy-issued').addEventListener('click', function () {
+          copyText(document.getElementById('issued-token').value, '令牌已复制到剪贴板');
         });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) {
-          showMessage(data.error || '保存失败', 'error');
-          return;
-        }
-        showMessage('MCP 设置已保存，立即生效', 'success');
-        await loadConfig();
-      } catch (error) {
-        console.error('保存 MCP 设置失败:', error);
-        showMessage('保存失败', 'error');
-      }
-    }
 
-    async function createToken() {
-      const nameInput = document.getElementById('token-name');
-      const name = nameInput.value.trim();
-      if (!name) {
-        showMessage('请填写令牌用途（名称）', 'error');
-        nameInput.focus();
-        return;
-      }
+        // 事件委托只绑定在令牌表 tbody 上 —— 不再对页面上每一次点击都跑一遍 closest()
+        document.getElementById('token-tbody').addEventListener('click', function (event) {
+          var target = event.target;
+          if (!target.closest) return;
 
-      const scopes = [];
-      if (document.getElementById('scope-read').checked) scopes.push('news:read');
-      if (document.getElementById('scope-write').checked) scopes.push('news:write');
-      if (document.getElementById('scope-product-read').checked) scopes.push('product:read');
-      if (document.getElementById('scope-product-write').checked) scopes.push('product:write');
-      if (scopes.length === 0) {
-        showMessage('至少需要选择一项权限范围', 'error');
-        return;
-      }
+          var retry = target.closest('[data-retry]');
+          if (retry) {
+            loadTokens();
+            return;
+          }
 
-      const expiresInDays = Number(document.getElementById('token-expires').value);
-
-      try {
-        const response = await fetch('/api/admin/mcp/tokens', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify({ name: name, scopes: scopes, expiresInDays: expiresInDays })
+          var button = target.closest('.js-revoke');
+          if (!button) return;
+          AdminCore.withBusy(button, function () {
+            return revokeToken(Number(button.getAttribute('data-token-id')), button.getAttribute('data-token-name') || '');
+          }, '吊销中…');
         });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) {
-          showMessage(data.error || '申请失败', 'error');
-          return;
-        }
 
-        document.getElementById('issued-token').value = data.token;
-        document.getElementById('issued-token-box').style.display = 'block';
-        nameInput.value = '';
-        showMessage('令牌已签发，请立刻复制保存', 'success');
-        await loadTokens();
-        await loadConfig();
-      } catch (error) {
-        console.error('申请令牌失败:', error);
-        showMessage('申请失败', 'error');
-      }
-    }
-
-    async function revokeToken(id, name) {
-      const confirmed = window.confirm(
-        '确定吊销令牌「' + name + '」吗？\n\n吊销后该令牌立即失效，使用它的 AI 工具会收到 401。此操作不可撤销。'
-      );
-      if (!confirmed) return;
-
-      try {
-        const response = await fetch('/api/admin/mcp/tokens/' + id + '/revoke', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify({ confirm: 'REVOKE_TOKEN' })
+        loadConfig();
+        loadMasterToken().catch(function (error) {
+          console.error('加载主令牌失败:', error);
+          masterToken.configured = false;
+          masterToken.masked = '';
+          masterToken.source = 'none';
+          renderMasterToken();
+          document.getElementById('master-token-hint').textContent =
+            '主令牌状态加载失败：' + (error.message || '未知错误');
         });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) {
-          showMessage(data.error || '吊销失败', 'error');
-          return;
-        }
-        showMessage('令牌已吊销', 'success');
-        await loadTokens();
-        await loadConfig();
-      } catch (error) {
-        console.error('吊销令牌失败:', error);
-        showMessage('吊销失败', 'error');
-      }
-    }
-
-    document.addEventListener('DOMContentLoaded', () => {
-      loadConfig();
-      loadMasterToken();
-      loadTokens();
-    });
-
-    // 令牌列表是动态渲染的，事件委托比内联 onclick 更安全：
-    // 令牌名完全由用户输入，绝不拼进可执行字符串。
-    document.addEventListener('click', (event) => {
-      const button = event.target.closest ? event.target.closest('.js-revoke') : null;
-      if (!button) return;
-      revokeToken(Number(button.dataset.tokenId), button.dataset.tokenName || '');
-    });
+        loadTokens();
+      });
+    })();
   </script>
-  <script src="/js/admin-theme.js" defer></script>
-  <script src="/js/lucide-icons.js"></script>
-  <script src="/js/admin-sidebar.js?v=20260622-2300" defer></script>
+  <script src="/js/admin-theme.js?v=20261222c" defer></script>
+  <script src="/js/lucide-icons.js?v=20261222c"></script>
+  <script src="/js/admin-sidebar.js?v=20261222c" defer></script>
 </body>
 </html>

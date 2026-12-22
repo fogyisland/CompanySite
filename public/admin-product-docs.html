@@ -6,70 +6,77 @@
   <title>产品文档 - 博铭后台</title>
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/themes/theme-variables.css">
-  <link rel="stylesheet" href="/css/pages/admin.css?v=20260623-1503">
-  <link rel="stylesheet" href="/css/admin-theme.css?v=20260623-1503">
+  <link rel="stylesheet" href="/css/pages/admin.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-theme.css?v=20261222b">
   <link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
-  <script src="/js/admin-theme.js" defer></script>
+  <script src="/js/admin-theme.js?v=20261222c" defer></script>
   <!-- DOMPurify 必须同步加载：不能依赖 defer，否则可能 window.DOMPurify 未就绪导致净化回退到纯文本 -->
   <script src="/vendor/dompurify/3.0.6/purify.min.js"></script>
   <!-- Quill 1.3.7 snow theme (本地化，详见 public/vendor/vendor-manifest.json) -->
   <link href="/vendor/quill/1.3.7/quill.snow.css" rel="stylesheet">
   <script src="/vendor/quill/1.3.7/quill.min.js" defer></script>
   <style>
-    .docs-toolbar { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; padding: 12px; background: var(--admin-bg-card, #fff); border: 1px solid var(--admin-border, #e5e7eb); border-radius: var(--admin-radius, 4px); }
-    .docs-toolbar select, .docs-toolbar input { padding: 6px 12px; border: 1px solid var(--admin-border, #e5e7eb); border-radius: var(--admin-radius, 4px); font-size: var(--admin-font-size-base, 13px); background: var(--admin-bg-card, #fff); color: var(--admin-text-primary, #1a1a1a); }
-    .docs-list { background: var(--admin-bg-card, #fff); border: 1px solid var(--admin-border, #e5e7eb); border-radius: var(--admin-radius, 4px); }
-    .docs-list-item { padding: 12px 16px; border-bottom: 1px solid var(--admin-border-light, #f0f0f0); display: flex; align-items: center; gap: 12px; }
+    [hidden] { display: none !important; }
+
+    .docs-toolbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; padding: 12px 16px; background: var(--admin-bg-card, #fff); border: 1px solid var(--admin-border, #d0d7de); border-radius: var(--admin-radius, 8px); }
+    .docs-toolbar select, .docs-toolbar input { padding: 6px 12px; border: 1px solid var(--admin-border, #d0d7de); border-radius: var(--admin-radius, 8px); font-size: 13px; background: var(--admin-bg-card, #fff); color: var(--admin-text-primary, #24292f); }
+    .docs-toolbar .spacer { margin-left: auto; }
+    .docs-public-link { color: var(--admin-primary, #0969da); text-decoration: none; font-size: 13px; }
+    .docs-public-link:hover { text-decoration: underline; }
+    .docs-list { background: var(--admin-bg-card, #fff); border: 1px solid var(--admin-border, #d0d7de); border-radius: var(--admin-radius, 8px); overflow: hidden; }
+    .docs-list-item { padding: 12px 16px; border-bottom: 1px solid var(--admin-border-light, #eaeef2); display: flex; align-items: center; gap: 12px; }
     .docs-list-item:last-child { border-bottom: none; }
-    .docs-list-item .doc-title-text { flex: 1; font-weight: 500; }
-    .docs-list-item .doc-status { padding: 2px 10px; border-radius: 12px; font-size: var(--admin-font-size-sm, 12px); }
-    .doc-status-published { background: #d1fae5; color: #065f46; }
-    .doc-status-draft { background: #fef3c7; color: #92400e; }
-    .docs-editor-panel { background: var(--admin-bg-card, #fff); border: 1px solid var(--admin-border, #e5e7eb); border-radius: var(--admin-radius, 4px); padding: 20px; margin-top: 16px; }
+    .docs-list-item .doc-title-text { flex: 1; font-weight: 500; min-width: 0; }
+    .docs-list-item .doc-slug { color: var(--admin-text-muted, #8c959f); font-weight: 400; font-size: 12px; }
+    .docs-editor-panel { background: var(--admin-bg-card, #fff); border: 1px solid var(--admin-border, #d0d7de); border-radius: var(--admin-radius, 8px); padding: 20px; margin-top: 16px; }
+    .docs-editor-panel h2 { margin-top: 0; font-size: 16px; font-weight: 600; color: var(--admin-text-primary, #24292f); }
     .editor-field { margin-bottom: 14px; }
-    .editor-field label { display: block; font-weight: 500; margin-bottom: 6px; color: var(--admin-text-primary, #1a1a1a); }
-    .editor-field input, .editor-field textarea { width: 100%; padding: 8px 12px; border: 1px solid var(--admin-border, #e5e7eb); border-radius: var(--admin-radius, 4px); font-size: var(--admin-font-size-base, 13px); background: var(--admin-bg-card, #fff); color: var(--admin-text-primary, #1a1a1a); box-sizing: border-box; }
-    .editor-field #doc-editor-container { background: #fff; border-radius: var(--admin-radius, 4px); min-height: 360px; }
+    .editor-field label { display: block; font-weight: 500; margin-bottom: 6px; color: var(--admin-text-primary, #24292f); }
+    .editor-field input, .editor-field textarea { width: 100%; padding: 8px 12px; border: 1px solid var(--admin-border, #d0d7de); border-radius: var(--admin-radius, 8px); font-size: 13px; background: var(--admin-bg-card, #fff); color: var(--admin-text-primary, #24292f); box-sizing: border-box; }
+    .editor-field #doc-editor-container { background: #fff; border-radius: var(--admin-radius, 8px); min-height: 360px; }
     .editor-field #doc-editor-container .ql-editor { min-height: 320px; font-size: 15px; line-height: 1.6; }
-    .admin-btn-primary { padding: 8px 16px; background: var(--admin-primary, #0969da); color: #fff; border: 1px solid var(--admin-primary, #0969da); border-radius: var(--admin-radius, 4px); cursor: pointer; font-size: var(--admin-font-size-base, 13px); }
-    .admin-btn-primary:hover { opacity: 0.9; }
-    .admin-btn-secondary { padding: 8px 16px; background: var(--admin-bg-card, #fff); color: var(--admin-text-primary, #1a1a1a); border: 1px solid var(--admin-border, #e5e7eb); border-radius: var(--admin-radius, 4px); cursor: pointer; font-size: var(--admin-font-size-base, 13px); }
-    .admin-btn-secondary:hover { background: var(--admin-bg-hover, #f6f8fa); }
+    .editor-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 16px; }
+    .editor-actions .spacer { margin-left: auto; }
   </style>
-  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20260622-1700">
+  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20261222b">
   <!-- 安全渲染工具：转义 / 地址白名单的唯一事实来源（public/js/safe-html.js） -->
-  <script src="/js/safe-html.js?v=1"></script>
+  <script src="/js/safe-html.js?v=20261222c"></script>
+  <script src="/js/toast.js?v=20261222c"></script>
+  <script src="/js/admin-core.js?v=20261222c"></script>
 </head>
 <body>
   <div class="admin-layout">
-    <!-- 侧栏：复制 admin-product.html 的侧栏结构，在产品管理后插入"产品文档"项并 active -->
     <main class="admin-main">
-      <h1 style="margin-bottom: 16px">产品文档管理</h1>
+      <div class="page-header">
+        <h1>产品文档管理</h1>
+        <div class="actions">
+          <a id="view-public-link" class="docs-public-link" href="/docs" target="_blank" rel="noopener">查看公开文档列表 →</a>
+          <button type="button" class="btn btn-primary" id="btn-create-doc">+ 新建文档</button>
+        </div>
+      </div>
 
       <div class="docs-toolbar">
-        <label>产品：
-          <select id="product-select"></select>
-        </label>
-        <button class="admin-btn-primary" onclick="createNewDoc()">+ 新建文档</button>
-        <a id="view-public-link" href="#" target="_blank" style="margin-left: auto; color: var(--admin-primary, #0969da); text-decoration: none;">查看公开文档列表 →</a>
+        <label for="product-select">产品：</label>
+        <select id="product-select"></select>
+        <span class="field-hint" id="docs-product-count"></span>
       </div>
 
       <div class="docs-list" id="docs-list">
-        <div style="padding: 20px; text-align: center; color: var(--admin-text-muted, #666);">请先选择产品</div>
+        <div class="loading-state">加载中...</div>
       </div>
 
-      <div class="docs-editor-panel" id="editor-panel" style="display: none">
-        <h2 id="editor-title" style="margin-top: 0">新建文档</h2>
+      <div class="docs-editor-panel" id="editor-panel" hidden>
+        <h2 id="editor-title">新建文档</h2>
         <div class="editor-field">
-          <label>标题</label>
+          <label for="doc-title">标题</label>
           <input type="text" id="doc-title" placeholder="如：快速开始">
         </div>
         <div class="editor-field">
-          <label>Slug（URL 段，小写字母/数字/连字符）</label>
+          <label for="doc-slug">Slug（URL 段，小写字母/数字/连字符）</label>
           <input type="text" id="doc-slug" placeholder="如：quick-start">
         </div>
         <div class="editor-field">
-          <label>摘要（选填，列表展示）</label>
+          <label for="doc-excerpt">摘要（选填，列表展示）</label>
           <textarea id="doc-excerpt" rows="2" placeholder="简短描述文档内容"></textarea>
         </div>
         <div class="editor-field">
@@ -77,14 +84,14 @@
           <div id="doc-editor-container"></div>
         </div>
         <div class="editor-field">
-          <label>排序（数字小靠前）</label>
-          <input type="number" id="doc-sort-order" value="0" style="width: 120px">
+          <label for="doc-sort-order">排序（数字小靠前）</label>
+          <input type="number" id="doc-sort-order" value="0">
         </div>
-        <div style="display: flex; gap: 10px; margin-top: 16px;">
-          <button class="admin-btn-primary" onclick="saveDoc('draft')">保存草稿</button>
-          <button class="admin-btn-secondary" onclick="saveDoc('published')">发布</button>
-          <button class="admin-btn-secondary" onclick="cancelEdit()" style="margin-left: auto">取消</button>
-          <button class="admin-btn-secondary" id="delete-btn" onclick="deleteCurrentDoc()" style="display: none; background: #fef2f2; color: #b91c1c; border-color: #b91c1c;">删除</button>
+        <div class="editor-actions">
+          <button type="button" class="btn btn-primary" id="btn-save-draft">保存草稿</button>
+          <button type="button" class="btn btn-secondary" id="btn-publish-now">发布</button>
+          <button type="button" class="btn btn-secondary spacer" id="btn-cancel-edit">取消</button>
+          <button type="button" class="btn btn-danger" id="delete-btn" hidden>删除</button>
         </div>
       </div>
     </main>
@@ -104,84 +111,163 @@
       return SafeHtml.escapeHtml(s);
     }
 
+    /** 列表三态：加载中 / 空 / 错误（带重试）。 */
+    function setDocsHtml(html) {
+      document.getElementById('docs-list').innerHTML = html;
+    }
+
+    function renderLoadingState() {
+      setDocsHtml('<div class="loading-state">加载中...</div>');
+    }
+
+    function renderErrorState(message) {
+      setDocsHtml(
+        '<div class="empty-state error">文档列表加载失败：' + escapeHtml(message || '未知错误') +
+        '<div><button type="button" class="btn btn-secondary btn-sm" data-action="reload">重试</button></div></div>'
+      );
+    }
+
     function ensureQuillLoaded(cb) {
       if (typeof Quill !== 'undefined') return cb();
       const wait = setInterval(() => {
         if (typeof Quill !== 'undefined') { clearInterval(wait); cb(); }
       }, 50);
-      setTimeout(() => { clearInterval(wait); if (typeof Quill === 'undefined') alert('Quill 编辑器加载失败'); }, 5000);
+      setTimeout(() => {
+        clearInterval(wait);
+        if (typeof Quill === 'undefined') AdminCore.toast('编辑器加载失败，请刷新页面后重试', 'error');
+      }, 5000);
+    }
+
+    /**
+     * 拉取全部产品（供下拉框选择）。
+     *
+     * 后台接口单页上限 100，之前写死 pageSize=100 会让第 101 个之后的产品
+     * 在下拉框里消失。这里按 totalPages 逐页取完（最多 20 页，防止接口异常时死循环）。
+     */
+    async function fetchAllProducts() {
+      const collected = [];
+      const pageSize = 100;
+      let page = 1;
+      let totalPages = 1;
+      do {
+        const data = await AdminCore.api('/api/admin/products?page=' + page + '&pageSize=' + pageSize);
+        if (Array.isArray(data)) {
+          collected.push.apply(collected, data);
+          totalPages = 1;
+        } else {
+          collected.push.apply(collected, (data && data.products) || []);
+          totalPages = (data && data.totalPages) || 1;
+        }
+        page += 1;
+      } while (page <= totalPages && page <= 20);
+      return collected;
     }
 
     async function loadProducts() {
-      // 用后台接口：/api/products 只返回已上架的产品，草稿产品也要能挂文档
-      const res = await fetch('/api/admin/products?pageSize=100', { credentials: 'include' });
-      if (!res.ok) { alert('加载产品失败'); return; }
-      const data = await res.json();
-      // 兼容两种返回格式: 旧版 array, 新版 {products, total, page, pageSize, totalPages}
-      const products = Array.isArray(data) ? data : (data.products || []);
       const sel = document.getElementById('product-select');
-      // 注意：API 返回字段是 shortName（camelCase），不是 short_name
-      sel.innerHTML = products.map(p => `<option value="${p.id}" data-slug="${escapeHtml(p.shortName || p.short_name || '')}">${escapeHtml(p.name)}</option>`).join('');
-      sel.onchange = () => loadDocs();
-      if (products.length > 0) {
+      renderLoadingState();
+      try {
+        const products = await fetchAllProducts();
+        // 注意：API 返回字段是 shortName（camelCase），不是 short_name
+        sel.innerHTML = products.map(p =>
+          '<option value="' + escapeHtml(p.id) + '" data-slug="' + escapeHtml(p.shortName || p.short_name || '') + '">' +
+          escapeHtml(p.name) + '</option>'
+        ).join('');
+        if (products.length === 0) {
+          setDocsHtml('<div class="empty-state">还没有产品，请先在「产品管理」里创建产品</div>');
+          document.getElementById('docs-product-count').textContent = '共 0 个产品';
+          return;
+        }
+        document.getElementById('docs-product-count').textContent = '共 ' + products.length + ' 个产品';
+        sel.addEventListener('change', loadDocs);
         currentProductId = parseInt(sel.value, 10);
         currentProductSlug = sel.options[sel.selectedIndex].dataset.slug;
-        document.getElementById('view-public-link').href = `/product.html`;
+        updatePublicLink();
         loadDocs();
+      } catch (error) {
+        console.error('加载产品失败:', error);
+        if (error && error.isAuthError) return;
+        renderErrorState(error && error.message);
       }
+    }
+
+    /** 公开页地址：产品详情页的真实路由是 /product/:id（routes/pages.js）。 */
+    function updatePublicLink() {
+      const link = document.getElementById('view-public-link');
+      if (!link) return;
+      link.href = currentProductId ? '/product/' + encodeURIComponent(currentProductId) : '/docs';
     }
 
     async function loadDocs() {
       const sel = document.getElementById('product-select');
       currentProductId = parseInt(sel.value, 10);
       currentProductSlug = sel.options[sel.selectedIndex].dataset.slug;
-      document.getElementById('view-public-link').href = `/product.html`;
-      const res = await fetch(`/api/admin/products/${currentProductId}/docs`, { credentials: 'include' });
-      if (!res.ok) { document.getElementById('docs-list').innerHTML = '<div style="padding: 20px; text-align: center; color: #b91c1c;">加载文档失败</div>'; return; }
-      const docs = await res.json();
-      const list = document.getElementById('docs-list');
-      if (docs.length === 0) {
-        list.innerHTML = '<div style="padding: 20px; text-align: center; color: #666;">该产品暂无文档</div>';
-        return;
+      updatePublicLink();
+      renderLoadingState();
+      try {
+        const docs = await AdminCore.api('/api/admin/products/' + encodeURIComponent(currentProductId) + '/docs');
+        if (!docs || docs.length === 0) {
+          setDocsHtml('<div class="empty-state">该产品暂无文档</div>');
+          return;
+        }
+        setDocsHtml(docs.map(d => {
+          const isPublished = d.status === 'published';
+          return (
+            '<div class="docs-list-item">' +
+              '<div class="doc-title-text">' + escapeHtml(d.title) +
+                ' <span class="doc-slug">/' + escapeHtml(d.slug) + '</span>' +
+              '</div>' +
+              '<span class="badge ' + (isPublished ? 'badge-success' : 'badge-warning') + '">' +
+                (isPublished ? '已发布' : '草稿') +
+              '</span>' +
+              '<button type="button" class="btn btn-secondary btn-sm" data-action="edit" data-id="' + escapeHtml(d.id) + '">编辑</button>' +
+              (isPublished
+                ? '<button type="button" class="btn btn-secondary btn-sm" data-action="toggle-publish" data-publish="unpublish" data-id="' + escapeHtml(d.id) + '">撤稿</button>'
+                : '<button type="button" class="btn btn-primary btn-sm" data-action="toggle-publish" data-publish="publish" data-id="' + escapeHtml(d.id) + '">发布</button>') +
+            '</div>'
+          );
+        }).join(''));
+      } catch (error) {
+        console.error('加载文档失败:', error);
+        if (error && error.isAuthError) return;
+        renderErrorState(error && error.message);
       }
-      list.innerHTML = docs.map(d => `
-        <div class="docs-list-item">
-          <div class="doc-title-text">${escapeHtml(d.title)} <span style="color: #666; font-weight: 400; font-size: 12px;">/${escapeHtml(d.slug)}</span></div>
-          <span class="doc-status doc-status-${d.status === 'published' ? 'published' : 'draft'}">${d.status === 'published' ? '已发布' : '草稿'}</span>
-          <button class="admin-btn-secondary" onclick="editDoc(${escapeHtml(d.id)})">编辑</button>
-          ${d.status === 'published' ? `<button class="admin-btn-secondary" onclick="togglePublish(${escapeHtml(d.id)}, 'unpublish')">撤稿</button>` : `<button class="admin-btn-primary" onclick="togglePublish(${escapeHtml(d.id)}, 'publish')">发布</button>`}
-        </div>
-      `).join('');
     }
 
     function createNewDoc() {
+      if (!currentProductId) {
+        AdminCore.toast('请先选择产品', 'warn');
+        return;
+      }
       currentDocId = null;
       document.getElementById('editor-title').textContent = '新建文档';
       document.getElementById('doc-title').value = '';
       document.getElementById('doc-slug').value = '';
       document.getElementById('doc-excerpt').value = '';
       document.getElementById('doc-sort-order').value = '0';
-      document.getElementById('delete-btn').style.display = 'none';
-      document.getElementById('editor-panel').style.display = 'block';
+      document.getElementById('delete-btn').hidden = true;
+      document.getElementById('editor-panel').hidden = false;
       initEditor('');
     }
 
     async function editDoc(id) {
-      const res = await fetch(`/api/admin/docs/${id}`, { credentials: 'include' });
-      if (!res.ok) { alert('加载文档失败'); return; }
-      const doc = await res.json();
-      currentDocId = id;
-      document.getElementById('editor-title').textContent = '编辑文档';
-      document.getElementById('doc-title').value = doc.title || '';
-      document.getElementById('doc-slug').value = doc.slug || '';
-      document.getElementById('doc-excerpt').value = doc.excerpt || '';
-      document.getElementById('doc-sort-order').value = doc.sort_order || 0;
-      document.getElementById('delete-btn').style.display = 'inline-block';
-      document.getElementById('editor-panel').style.display = 'block';
-      initEditor(doc.content_html || '');
+      try {
+        const doc = await AdminCore.api('/api/admin/docs/' + encodeURIComponent(id));
+        currentDocId = doc.id;
+        document.getElementById('editor-title').textContent = '编辑文档';
+        document.getElementById('doc-title').value = doc.title || '';
+        document.getElementById('doc-slug').value = doc.slug || '';
+        document.getElementById('doc-excerpt').value = doc.excerpt || '';
+        document.getElementById('doc-sort-order').value = doc.sort_order || 0;
+        document.getElementById('delete-btn').hidden = false;
+        document.getElementById('editor-panel').hidden = false;
+        initEditor(doc.content_html || '');
+      } catch (error) {
+        console.error('加载文档失败:', error);
+        if (error && error.isAuthError) return;
+        AdminCore.toast('加载文档失败：' + ((error && error.message) || '未知错误'), 'error');
+      }
     }
-
-    let quillContainerInUse = false;
 
     function initEditor(initialContent) {
       ensureQuillLoaded(() => {
@@ -209,18 +295,19 @@
                     input.onchange = async () => {
                       const file = input.files[0];
                       if (!file) return;
-                      if (file.size > 5 * 1024 * 1024) { alert('图片大小超过 5MB'); return; }
+                      if (file.size > 5 * 1024 * 1024) {
+                        AdminCore.toast('图片大小超过 5MB', 'error');
+                        return;
+                      }
                       const fd = new FormData();
                       fd.append('file', file);
                       try {
-                        const r = await fetch('/api/upload-doc-image', { method: 'POST', body: fd, credentials: 'include' });
-                        if (!r.ok) throw new Error('Upload failed: ' + r.status);
-                        const j = await r.json();
+                        const j = await AdminCore.api('/api/upload-doc-image', { method: 'POST', body: fd });
                         const range = quill.getSelection(true);
                         quill.insertEmbed(range.index, 'image', j.location, 'user');
                       } catch (err) {
-                        console.error(err);
-                        alert('图片上传失败');
+                        console.error('图片上传失败:', err);
+                        AdminCore.toast('图片上传失败：' + ((err && err.message) || '未知错误'), 'error');
                       }
                     };
                   }
@@ -261,98 +348,113 @@
       });
     }
 
-    async function saveDoc(intent) {
+    async function saveDoc(intent, button) {
       const title = document.getElementById('doc-title').value.trim();
       const slug = document.getElementById('doc-slug').value.trim();
       const excerpt = document.getElementById('doc-excerpt').value.trim();
       const sort_order = parseInt(document.getElementById('doc-sort-order').value, 10) || 0;
       const content_html = quill ? quill.root.innerHTML : '';
-      if (!title || !slug) { alert('标题和 slug 必填'); return; }
-      if (!/^[a-z0-9-]+$/.test(slug)) { alert('slug 仅允许小写字母、数字、连字符'); return; }
-      let docId = currentDocId;
-      try {
-        if (docId) {
-          const r = await fetch(`/api/admin/docs/${docId}`, {
-            method: 'PUT', credentials: 'include',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ title, slug, content_html, excerpt, sort_order })
-          });
-          if (!r.ok) { const j = await r.json(); alert(j.error || '更新失败'); return; }
-        } else {
-          const r = await fetch(`/api/admin/products/${currentProductId}/docs`, {
-            method: 'POST', credentials: 'include',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ title, slug, content_html, excerpt, sort_order })
-          });
-          const j = await r.json();
-          if (!r.ok) { alert(j.error || '创建失败'); return; }
-          docId = j.id;
-          currentDocId = docId;
+      if (!title || !slug) { AdminCore.toast('标题和 slug 必填', 'error'); return; }
+      if (!/^[a-z0-9-]+$/.test(slug)) { AdminCore.toast('slug 仅允许小写字母、数字、连字符', 'error'); return; }
+      if (!currentProductId) { AdminCore.toast('请先选择产品', 'error'); return; }
+
+      await AdminCore.withBusy(button, async () => {
+        try {
+          let docId = currentDocId;
+          if (docId) {
+            await AdminCore.api('/api/admin/docs/' + encodeURIComponent(docId), {
+              method: 'PUT',
+              body: { title, slug, content_html, excerpt, sort_order }
+            });
+          } else {
+            const created = await AdminCore.api('/api/admin/products/' + encodeURIComponent(currentProductId) + '/docs', {
+              method: 'POST',
+              body: { title, slug, content_html, excerpt, sort_order }
+            });
+            docId = created && created.id;
+            currentDocId = docId;
+          }
+          if (intent === 'published' && docId) {
+            await AdminCore.api('/api/admin/docs/' + encodeURIComponent(docId) + '/publish', { method: 'POST' });
+          }
+          AdminCore.toast(intent === 'published' ? '文档已发布' : '草稿已保存', 'success');
+          cancelEdit();
+          loadDocs();
+        } catch (e) {
+          console.error('保存文档失败:', e);
+          if (e && e.isAuthError) return;
+          AdminCore.toast('保存失败：' + ((e && e.message) || '未知错误'), 'error');
         }
-        if (intent === 'published') {
-          await fetch(`/api/admin/docs/${docId}/publish`, { method: 'POST', credentials: 'include' });
-        }
-        cancelEdit();
-        loadDocs();
-      } catch (e) {
-        console.error(e);
-        alert('保存失败：' + e.message);
-      }
+      }, '保存中...');
     }
 
-    async function togglePublish(id, action) {
-      try {
-        await fetch(`/api/admin/docs/${id}/${action}`, { method: 'POST', credentials: 'include' });
-        loadDocs();
-      } catch (e) { console.error(e); alert('操作失败'); }
+    async function togglePublish(id, action, button) {
+      await AdminCore.withBusy(button, async () => {
+        try {
+          await AdminCore.api('/api/admin/docs/' + encodeURIComponent(id) + '/' + action, { method: 'POST' });
+          AdminCore.toast(action === 'publish' ? '已发布' : '已撤稿', 'success');
+          loadDocs();
+        } catch (e) {
+          console.error('操作失败:', e);
+          if (e && e.isAuthError) return;
+          AdminCore.toast('操作失败：' + ((e && e.message) || '未知错误'), 'error');
+        }
+      }, '处理中...');
     }
 
     async function deleteCurrentDoc() {
       if (!currentDocId) return;
       if (!confirm('确定删除？此操作不可恢复。')) return;
-      try {
-        await fetch(`/api/admin/docs/${currentDocId}`, { method: 'DELETE', credentials: 'include' });
-        cancelEdit();
-        loadDocs();
-      } catch (e) { console.error(e); alert('删除失败'); }
+      const button = document.getElementById('delete-btn');
+      await AdminCore.withBusy(button, async () => {
+        try {
+          await AdminCore.api('/api/admin/docs/' + encodeURIComponent(currentDocId), { method: 'DELETE' });
+          AdminCore.toast('文档已删除', 'success');
+          cancelEdit();
+          loadDocs();
+        } catch (e) {
+          console.error('删除失败:', e);
+          if (e && e.isAuthError) return;
+          AdminCore.toast('删除失败：' + ((e && e.message) || '未知错误'), 'error');
+        }
+      }, '删除中...');
     }
 
     function cancelEdit() {
-      document.getElementById('editor-panel').style.display = 'none';
+      document.getElementById('editor-panel').hidden = true;
       if (quill) quill.setText('');  // clear content but keep instance
       currentDocId = null;
     }
 
-    async function loadSettings() {
-      try {
-        const response = await fetch('/api/settings', { credentials: 'include' });
-        if (!response.ok) {
-          if (response.status === 401) { window.location.href = '/login'; return; }
-        }
-        const settings = await response.json();
-        if (settings.companyName) {
-          document.getElementById('header-logo-text').textContent = ' ' + settings.companyName + ' 管理后台';
-          document.title = settings.companyName + ' - 产品文档';
-        }
-        // Logo 地址先过白名单再转义 —— 管理员可控的字段不能直接拼进 HTML。
-        const logoUrl = SafeHtml.escapeHtml(SafeHtml.safeImageUrl(settings.logo));
-        if (logoUrl) {
-          document.getElementById('header-logo-icon').outerHTML =
-            '<img src="' + logoUrl + '?t=' + Date.now() + '" alt="Logo" id="header-logo-icon" style="height:40px;width:auto;">';
-        }
-        if (settings.siteTheme) {
-          document.documentElement.setAttribute('data-theme', settings.siteTheme);
-        }
-      } catch (error) {
-        console.error('Error loading settings:', error);
+    // === 事件绑定 ===
+    document.getElementById('btn-create-doc').addEventListener('click', createNewDoc);
+    document.getElementById('btn-save-draft').addEventListener('click', function() { saveDoc('draft', this); });
+    document.getElementById('btn-publish-now').addEventListener('click', function() { saveDoc('published', this); });
+    document.getElementById('btn-cancel-edit').addEventListener('click', cancelEdit);
+    document.getElementById('delete-btn').addEventListener('click', deleteCurrentDoc);
+
+    // 列表按钮统一走事件委托
+    document.getElementById('docs-list').addEventListener('click', function(e) {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      const action = btn.dataset.action;
+      if (action === 'reload') {
+        loadDocs();
+        return;
       }
-    }
+      if (action === 'edit') {
+        editDoc(btn.dataset.id);
+        return;
+      }
+      if (action === 'toggle-publish') {
+        togglePublish(btn.dataset.id, btn.dataset.publish, btn);
+      }
+    });
 
     // Init
-    loadSettings();
     loadProducts();
   </script>
-  <script src="/js/lucide-icons.js"></script>
-  <script src="/js/admin-sidebar.js?v=20260622-2300" defer></script>
+  <script src="/js/lucide-icons.js?v=20261222c"></script>
+  <script src="/js/admin-sidebar.js?v=20261222c" defer></script>
 </body>
 </html>

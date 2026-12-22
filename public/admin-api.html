@@ -7,58 +7,144 @@
   <link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/themes/theme-variables.css">
-  <link rel="stylesheet" href="/css/pages/admin.css?v=20260623-1503">
-  <link rel="stylesheet" href="/css/admin-theme.css?v=20260623-1503">
-  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20260622-1700">
+  <link rel="stylesheet" href="/css/pages/admin.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-theme.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20261222b">
   <!-- 安全渲染工具：转义 / 地址白名单的唯一事实来源（public/js/safe-html.js） -->
-  <script src="/js/safe-html.js?v=1"></script>
+  <script src="/js/safe-html.js?v=20261222c"></script>
+  <script src="/js/toast.js?v=20261222c"></script>
+  <script src="/js/admin-core.js?v=20261222c"></script>
 </head>
 <body>
   <div class="admin-layout">
     <main class="admin-main">
-    <div class="page-header">
-      <h1>API接口文档</h1>
-      <a href="/" class="nav-link">返回网站</a>
-    </div>
-
-    <!-- 公开接口 -->
-    <div class="api-section">
-      <h2>公开接口（无需认证）</h2>
-
-      <div class="api-item">
-        <span class="api-method GET">GET</span>
-        <span class="api-path">/api/products</span>
-        <span class="api-auth">公开</span>
-        <p class="api-desc">获取所有产品列表</p>
+      <div class="page-header">
+        <div>
+          <h1>API接口文档</h1>
+          <p class="page-desc">按 <code>routes/**</code> 下实际注册的路由整理，未在此列出的路径一律不存在。</p>
+        </div>
+        <div class="admin-actions">
+          <a href="/admin" class="btn btn-outline btn-small">返回概览</a>
+        </div>
       </div>
 
-      <div class="api-item">
-        <span class="api-method GET">GET</span>
-        <span class="api-path">/api/products/:id</span>
-        <span class="api-auth">公开</span>
-        <p class="api-desc">获取单个产品详情</p>
+      <!-- 检索 -->
+      <div class="form-card">
+        <div class="card-header">
+          <h2>接口检索</h2>
+          <span class="page-info" id="api-search-count">共 0 个接口</span>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label for="api-search">关键词</label>
+            <input type="search" id="api-search" placeholder="按路径、方法或说明搜索，例如 /api/admin/backup" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="api-auth-filter">权限</label>
+            <select id="api-auth-filter">
+              <option value="">全部权限</option>
+              <option value="公开">公开</option>
+              <option value="用户">用户</option>
+              <option value="管理员">管理员</option>
+              <option value="初始化">初始化</option>
+              <option value="系统">系统</option>
+            </select>
+          </div>
+        </div>
+        <p class="field-hint">
+          认证方式：除「公开」外的接口都靠 Cookie 会话（<code>booming.sid</code>）鉴权；
+          用户级接口需要普通用户会话，管理员级接口需要管理员会话。
+        </p>
       </div>
 
-      <div class="api-item">
-        <span class="api-method GET">GET</span>
-        <span class="api-path">/api/settings</span>
-        <span class="api-auth">公开</span>
-        <p class="api-desc">获取网站设置</p>
+      <!-- 目录 -->
+      <div class="form-card">
+        <div class="card-header">
+          <h2>接口目录</h2>
+          <span class="page-info" id="api-toc-count"></span>
+        </div>
+        <nav id="api-toc" aria-label="接口目录"></nav>
       </div>
 
-      <div class="api-item">
-        <span class="api-method GET">GET</span>
-        <span class="api-path">/api/carddav</span>
-        <span class="api-auth">公开</span>
-        <p class="api-desc">获取CardDAV配置</p>
-      </div>
+      <div id="api-body">
 
-      <div class="api-item">
-        <span class="api-method GET">GET</span>
-        <span class="api-path">/api/QueryCardDavServerList</span>
-        <span class="api-auth">公开</span>
-        <p class="api-desc">查询CardDAV服务器列表（供本地应用使用，不包含密码）</p>
-        <div class="code-block">
+        <!-- ============ 公开接口 ============ -->
+        <div class="api-section" id="sec-public">
+          <h2>公开接口（无需认证） <span class="page-info" data-section-count></span></h2>
+
+          <div class="api-item" data-method="GET" data-path="/api/products" data-auth="公开" data-desc="获取已上架的产品列表，支持分页与搜索">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/products</span>
+            <span class="api-auth">公开</span>
+            <p class="api-desc">获取已上架的产品列表。草稿与已下架的产品不返回。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>page</td><td>number</td><td>页码，默认 1</td></tr>
+                <tr><td>pageSize</td><td>number</td><td>每页条数，默认 20，上限 50</td></tr>
+                <tr><td>search</td><td>string</td><td>按名称 / 简介模糊搜索</td></tr>
+                <tr><td>isCourse</td><td>boolean</td><td>true / false，按是否课程型过滤</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/products/:id" data-auth="公开" data-desc="获取单个产品详情">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/products/:id</span>
+            <span class="api-auth">公开</span>
+            <p class="api-desc">获取单个产品详情。产品未上架时返回 404。</p>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/products/:slug/docs" data-auth="公开" data-desc="列出产品已发布的文档">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/products/:slug/docs</span>
+            <span class="api-auth">公开</span>
+            <p class="api-desc">按产品短名列出已发布的文档。</p>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/docs/:productSlug/:docSlug" data-auth="公开" data-desc="获取单篇已发布文档">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/docs/:productSlug/:docSlug</span>
+            <span class="api-auth">公开</span>
+            <p class="api-desc">获取单篇已发布文档详情。</p>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/news" data-auth="公开" data-desc="获取动态列表">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/news</span>
+            <span class="api-auth">公开</span>
+            <p class="api-desc">获取已发布的动态列表。</p>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/news/:slug" data-auth="公开" data-desc="获取单条动态详情">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/news/:slug</span>
+            <span class="api-auth">公开</span>
+            <p class="api-desc">按短名获取单条动态。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/news/:id/view" data-auth="公开" data-desc="动态浏览计数">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/news/:id/view</span>
+            <span class="api-auth">公开</span>
+            <p class="api-desc">给指定动态累加一次浏览量。</p>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/settings" data-auth="公开" data-desc="获取网站设置（已脱敏）">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/settings</span>
+            <span class="api-auth">公开（已脱敏）</span>
+            <p class="api-desc">获取网站设置。<strong>已脱敏</strong>：SMTP 密码与 AI API Key 被抹掉，CardDAV 整块不下发（含明文账号密码）。</p>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/QueryCardDavServerList" data-auth="公开" data-desc="查询 CardDAV 服务器列表（不含密码）">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/QueryCardDavServerList</span>
+            <span class="api-auth">公开</span>
+            <p class="api-desc">供本地应用使用的 CardDAV 服务器列表，只返回名称与地址，不含账号密码。</p>
+            <div class="code-block">
 <span class="comment">// 响应示例</span>
 {
   <span class="key">"success"</span>: <span class="number">true</span>,
@@ -69,650 +155,1584 @@
     }
   ]
 }
+            </div>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/faqs" data-auth="公开" data-desc="获取所有 FAQ">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/faqs</span>
+            <span class="api-auth">公开</span>
+            <p class="api-desc">获取全部常见问题。</p>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/faqs/:id" data-auth="公开" data-desc="获取单条 FAQ">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/faqs/:id</span>
+            <span class="api-auth">公开</span>
+            <p class="api-desc">按 ID 获取单条常见问题。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/subscribe" data-auth="公开" data-desc="订阅邮箱">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/subscribe</span>
+            <span class="api-auth">公开</span>
+            <p class="api-desc">提交邮箱订阅。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>email</td><td>string</td><td>邮箱地址（必填）</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/login" data-auth="公开" data-desc="管理员登录">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/login</span>
+            <span class="api-auth">公开</span>
+            <p class="api-desc">管理员 / 用户登录。登录标识是<strong>邮箱</strong>；连续失败会触发 IP 限流（429）。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>username</td><td>string</td><td>登录邮箱（必填）</td></tr>
+                <tr><td>password</td><td>string</td><td>密码（必填）</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/user/register" data-auth="公开" data-desc="用户注册">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/user/register</span>
+            <span class="api-auth">公开</span>
+            <p class="api-desc">注册普通用户账号。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>username</td><td>string</td><td>用户名（必填）</td></tr>
+                <tr><td>password</td><td>string</td><td>密码（必填，至少 8 位）</td></tr>
+                <tr><td>email</td><td>string</td><td>邮箱（必填）</td></tr>
+                <tr><td>realName</td><td>string</td><td>真实姓名</td></tr>
+                <tr><td>company</td><td>string</td><td>公司</td></tr>
+                <tr><td>phone</td><td>string</td><td>电话</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/user/forgot-password" data-auth="公开" data-desc="找回密码">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/user/forgot-password</span>
+            <span class="api-auth">公开</span>
+            <p class="api-desc">发送重置密码邮件。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>email</td><td>string</td><td>注册邮箱（必填）</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/activate" data-auth="公开" data-desc="使用激活码激活软件">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/activate</span>
+            <span class="api-auth">公开</span>
+            <p class="api-desc">用激活码激活（续期）软件。激活码一次性使用，且必须与下单账号邮箱一致。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>activationCode</td><td>string</td><td>激活码（必填）</td></tr>
+                <tr><td>macAddress</td><td>string</td><td>MAC 地址</td></tr>
+                <tr><td>userName</td><td>string</td><td>用户名</td></tr>
+                <tr><td>userEmail</td><td>string</td><td>用户邮箱（与下单账号一致）</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/install" data-auth="公开" data-desc="提交安装注册">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/install</span>
+            <span class="api-auth">公开</span>
+            <p class="api-desc">客户端首次安装时上报安装记录（幂等）。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>userName</td><td>string</td><td>用户名（必填）</td></tr>
+                <tr><td>userEmail</td><td>string</td><td>用户邮箱（必填）</td></tr>
+                <tr><td>softwareName</td><td>string</td><td>产品短名（必填）</td></tr>
+                <tr><td>organization</td><td>string</td><td>组织 / 公司</td></tr>
+                <tr><td>macAddress</td><td>string</td><td>MAC 地址</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/heartbeat" data-auth="公开" data-desc="软件心跳与有效期查询">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/heartbeat</span>
+            <span class="api-auth">公开</span>
+            <p class="api-desc">客户端轮询查询设备授权状态与剩余有效期。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>softwareShortName</td><td>string</td><td>产品短名（必填）</td></tr>
+                <tr><td>macAddress</td><td>string</td><td>MAC 地址（必填）</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/support" data-auth="公开" data-desc="提交技术支持工单">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/support</span>
+            <span class="api-auth">公开</span>
+            <p class="api-desc">提交技术支持工单，提交后向管理员邮箱发通知。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>subject</td><td>string</td><td>问题主题（必填）</td></tr>
+                <tr><td>description</td><td>string</td><td>问题描述（必填）</td></tr>
+                <tr><td>userName</td><td>string</td><td>联系人姓名（必填）</td></tr>
+                <tr><td>userEmail</td><td>string</td><td>联系人邮箱（必填）</td></tr>
+                <tr><td>userPhone</td><td>string</td><td>联系电话</td></tr>
+                <tr><td>priority</td><td>string</td><td>优先级：high / normal / low（其它值按 normal 处理）</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/telemetry" data-auth="公开" data-desc="客户端上报遥测数据">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/telemetry</span>
+            <span class="api-auth">公开</span>
+            <p class="api-desc">客户端匿名上报运行数据。受公开端点限流保护。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>deviceId</td><td>string</td><td>设备标识（必填）</td></tr>
+                <tr><td>appName</td><td>string</td><td>应用名（必填）</td></tr>
+                <tr><td>appVersion</td><td>string</td><td>版本号</td></tr>
+                <tr><td>firstSeen</td><td>string</td><td>首次运行时间</td></tr>
+                <tr><td>events</td><td>array</td><td>事件数组（JSON）</td></tr>
+                <tr><td>platform</td><td>string</td><td>平台</td></tr>
+                <tr><td>osVersion</td><td>string</td><td>操作系统版本</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/health" data-auth="公开" data-desc="健康检查">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/health</span>
+            <span class="api-auth">公开</span>
+            <p class="api-desc">返回服务健康状态，供负载均衡 / 监控探活。</p>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/auth/me" data-auth="公开" data-desc="查询当前会话身份">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/auth/me</span>
+            <span class="api-auth">公开</span>
+            <p class="api-desc">返回当前登录状态。未登录时返回 <code>loggedIn:false</code>，不会报错。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/user/logout" data-auth="公开" data-desc="用户登出">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/user/logout</span>
+            <span class="api-auth">公开</span>
+            <p class="api-desc">销毁当前会话并登出。</p>
+          </div>
         </div>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method GET">GET</span>
-        <span class="api-path">/api/faqs</span>
-        <span class="api-auth">公开</span>
-        <p class="api-desc">获取所有FAQ</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method POST">POST</span>
-        <span class="api-path">/api/subscribe</span>
-        <span class="api-auth">公开</span>
-        <p class="api-desc">订阅邮箱</p>
-        <table class="api-table">
-          <tr><th>参数</th><th>类型</th><th>说明</th></tr>
-          <tr><td>email</td><td>string</td><td>邮箱地址（必填）</td></tr>
-        </table>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method POST">POST</span>
-        <span class="api-path">/api/register</span>
-        <span class="api-auth">公开</span>
-        <p class="api-desc">用户注册</p>
-        <table class="api-table">
-          <tr><th>参数</th><th>类型</th><th>说明</th></tr>
-          <tr><td>username</td><td>string</td><td>用户名（必填）</td></tr>
-          <tr><td>password</td><td>string</td><td>密码（必填）</td></tr>
-          <tr><td>email</td><td>string</td><td>邮箱（必填）</td></tr>
-        </table>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method POST">POST</span>
-        <span class="api-path">/api/login</span>
-        <span class="api-auth">公开</span>
-        <p class="api-desc">管理员登录</p>
-        <table class="api-table">
-          <tr><th>参数</th><th>类型</th><th>说明</th></tr>
-          <tr><td>username</td><td>string</td><td>用户名（必填）</td></tr>
-          <tr><td>password</td><td>string</td><td>密码（必填）</td></tr>
-        </table>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method POST">POST</span>
-        <span class="api-path">/api/user/forgot-password</span>
-        <span class="api-auth">公开</span>
-        <p class="api-desc">忘记密码</p>
-        <table class="api-table">
-          <tr><th>参数</th><th>类型</th><th>说明</th></tr>
-          <tr><td>email</td><td>string</td><td>注册邮箱（必填）</td></tr>
-        </table>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method POST">POST</span>
-        <span class="api-path">/api/install</span>
-        <span class="api-auth">公开</span>
-        <p class="api-desc">提交安装注册</p>
-        <table class="api-table">
-          <tr><th>参数</th><th>类型</th><th>说明</th></tr>
-          <tr><td>softwareName</td><td>string</td><td>软件名称（必填）</td></tr>
-          <tr><td>userName</td><td>string</td><td>用户名（必填）</td></tr>
-          <tr><td>userEmail</td><td>string</td><td>用户邮箱（必填）</td></tr>
-          <tr><td>softwareVersion</td><td>string</td><td>软件版本</td></tr>
-          <tr><td>organization</td><td>string</td><td>组织/公司</td></tr>
-          <tr><td>macAddress</td><td>string</td><td>MAC地址</td></tr>
-        </table>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method POST">POST</span>
-        <span class="api-path">/api/install/check</span>
-        <span class="api-auth">公开</span>
-        <p class="api-desc">验证安装状态</p>
-        <table class="api-table">
-          <tr><th>参数</th><th>类型</th><th>说明</th></tr>
-          <tr><td>macAddress</td><td>string</td><td>MAC地址</td></tr>
-          <tr><td>softwareName</td><td>string</td><td>软件名称</td></tr>
-          <tr><td>userEmail</td><td>string</td><td>用户邮箱</td></tr>
-        </table>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method POST">POST</span>
-        <span class="api-path">/api/activate</span>
-        <span class="api-auth">公开</span>
-        <p class="api-desc">提交软件激活申请</p>
-        <table class="api-table">
-          <tr><th>参数</th><th>类型</th><th>说明</th></tr>
-          <tr><td>userName</td><td>string</td><td>申请人姓名（必填）</td></tr>
-          <tr><td>email</td><td>string</td><td>邮箱（必填）</td></tr>
-          <tr><td>softwareName</td><td>string</td><td>软件名称（必填）</td></tr>
-          <tr><td>organization</td><td>string</td><td>组织/公司</td></tr>
-        </table>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method POST">POST</span>
-        <span class="api-path">/api/activate-by-code</span>
-        <span class="api-auth">公开</span>
-        <p class="api-desc">使用授权码激活软件</p>
-        <table class="api-table">
-          <tr><th>参数</th><th>类型</th><th>说明</th></tr>
-          <tr><td>activationCode</td><td>string</td><td>授权码（必填）</td></tr>
-          <tr><td>macAddress</td><td>string</td><td>MAC地址</td></tr>
-          <tr><td>userName</td><td>string</td><td>用户名</td></tr>
-          <tr><td>userEmail</td><td>string</td><td>用户邮箱</td></tr>
-        </table>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method POST">POST</span>
-        <span class="api-path">/api/support</span>
-        <span class="api-auth">公开</span>
-        <p class="api-desc">提交技术支持工单</p>
-        <table class="api-table">
-          <tr><th>参数</th><th>类型</th><th>说明</th></tr>
-          <tr><td>subject</td><td>string</td><td>问题主题（必填）</td></tr>
-          <tr><td>description</td><td>string</td><td>问题描述（必填）</td></tr>
-          <tr><td>email</td><td>string</td><td>邮箱（必填）</td></tr>
-          <tr><td>name</td><td>string</td><td>姓名</td></tr>
-        </table>
-      </div>
-    </div>
-
-    <!-- 用户接口 -->
-    <div class="api-section">
-      <h2>用户接口（需要用户认证）</h2>
-      <p class="api-desc">认证方式：请求时携带 Cookie（booming.sid）</p>
-
-      <div class="api-item">
-        <span class="api-method GET">GET</span>
-        <span class="api-path">/api/user/profile</span>
-        <span class="api-auth">用户</span>
-        <p class="api-desc">获取当前用户信息</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method PUT">PUT</span>
-        <span class="api-path">/api/user/profile</span>
-        <span class="api-auth">用户</span>
-        <p class="api-desc">更新用户信息</p>
-        <table class="api-table">
-          <tr><th>参数</th><th>类型</th><th>说明</th></tr>
-          <tr><td>email</td><td>string</td><td>邮箱</td></tr>
-          <tr><td>realName</td><td>string</td><td>真实姓名</td></tr>
-          <tr><td>company</td><td>string</td><td>公司</td></tr>
-        </table>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method GET">GET</span>
-        <span class="api-path">/api/orders</span>
-        <span class="api-auth">用户</span>
-        <p class="api-desc">获取当前用户的订单列表</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method GET">GET</span>
-        <span class="api-path">/api/orders/:id</span>
-        <span class="api-auth">用户</span>
-        <p class="api-desc">获取订单详情</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method POST">POST</span>
-        <span class="api-path">/api/orders/:id/verify</span>
-        <span class="api-auth">用户</span>
-        <p class="api-desc">验证验证码完成支付</p>
-        <table class="api-table">
-          <tr><th>参数</th><th>类型</th><th>说明</th></tr>
-          <tr><td>verificationCode</td><td>string</td><td>验证码（必填）</td></tr>
-        </table>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method GET">GET</span>
-        <span class="api-path">/api/orders/:id/details</span>
-        <span class="api-auth">用户</span>
-        <p class="api-desc">获取订单详细信息</p>
-      </div>
-    </div>
-
-    <!-- 管理员接口 -->
-    <div class="api-section">
-      <h2>管理员接口（需要管理员认证）</h2>
-      <p class="api-desc">认证方式：请求时携带 Cookie（booming.sid）</p>
-
-      <div class="api-item">
-        <span class="api-method GET">GET</span>
-        <span class="api-path">/api/products</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">获取所有产品</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method POST">POST</span>
-        <span class="api-path">/api/products</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">添加产品</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method PUT">PUT</span>
-        <span class="api-path">/api/products/:id</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">更新产品</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method PUT">PUT</span>
-        <span class="api-path">/api/products/:id/detail</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">更新产品详情页</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method DELETE">DELETE</span>
-        <span class="api-path">/api/products/:id</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">删除产品</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method POST">POST</span>
-        <span class="api-path">/api/upload-product-image</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">上传产品图片</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method POST">POST</span>
-        <span class="api-path">/api/upload-software</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">上传软件文件</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method GET">GET</span>
-        <span class="api-path">/api/orders/all</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">获取所有订单</p>
-        <table class="api-table">
-          <tr><th>参数</th><th>类型</th><th>说明</th></tr>
-          <tr><td>filter</td><td>string</td><td>筛选：valid（有效）/ archived（归档）</td></tr>
-        </table>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method POST">POST</span>
-        <span class="api-path">/api/orders/:id/generate-code</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">为订单生成验证码</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method POST">POST</span>
-        <span class="api-path">/api/orders/:id/generate-activation-codes</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">为订单生成授权码</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method GET">GET</span>
-        <span class="api-path">/api/activations</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">获取所有激活记录</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method PUT">PUT</span>
-        <span class="api-path">/api/activations/:id</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">更新激活状态</p>
-        <table class="api-table">
-          <tr><th>参数</th><th>类型</th><th>说明</th></tr>
-          <tr><td>status</td><td>string</td><td>状态：active / inactive / blocked</td></tr>
-        </table>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method GET">GET</span>
-        <span class="api-path">/api/installs</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">获取所有安装记录</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method DELETE">DELETE</span>
-        <span class="api-path">/api/installs/:id</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">删除安装记录</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method GET">GET</span>
-        <span class="api-path">/api/support</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">获取所有工单</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method GET">GET</span>
-        <span class="api-path">/api/support/:id</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">获取工单详情</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method POST">POST</span>
-        <span class="api-path">/api/support/:id/reply</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">回复工单</p>
-        <table class="api-table">
-          <tr><th>参数</th><th>类型</th><th>说明</th></tr>
-          <tr><td>message</td><td>string</td><td>回复内容（必填）</td></tr>
-        </table>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method PUT">PUT</span>
-        <span class="api-path">/api/support/:id/status</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">更新工单状态</p>
-        <table class="api-table">
-          <tr><th>参数</th><th>类型</th><th>说明</th></tr>
-          <tr><td>status</td><td>string</td><td>状态：open / pending / resolved / closed</td></tr>
-        </table>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method POST">POST</span>
-        <span class="api-path">/api/faqs</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">添加FAQ</p>
-        <table class="api-table">
-          <tr><th>参数</th><th>类型</th><th>说明</th></tr>
-          <tr><td>question</td><td>string</td><td>问题（必填）</td></tr>
-          <tr><td>answer</td><td>string</td><td>答案（必填）</td></tr>
-          <tr><td>sortOrder</td><td>number</td><td>排序</td></tr>
-        </table>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method PUT">PUT</span>
-        <span class="api-path">/api/faqs/:id</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">更新FAQ</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method DELETE">DELETE</span>
-        <span class="api-path">/api/faqs/:id</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">删除FAQ</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method GET">GET</span>
-        <span class="api-path">/api/settings</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">获取网站设置</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method PUT">PUT</span>
-        <span class="api-path">/api/settings</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">更新网站设置</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method POST">POST</span>
-        <span class="api-path">/api/upload-logo</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">上传Logo</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method POST">POST</span>
-        <span class="api-path">/api/upload-banner</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">上传Banner图片</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method POST">POST</span>
-        <span class="api-path">/api/banners</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">添加横幅</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method PUT">PUT</span>
-        <span class="api-path">/api/banners/:id</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">更新横幅</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method DELETE">DELETE</span>
-        <span class="api-path">/api/banners/:id</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">删除横幅</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method PUT">PUT</span>
-        <span class="api-path">/api/carddav</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">更新CardDAV配置</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method GET">GET</span>
-        <span class="api-path">/api/subscribers</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">获取订阅者列表</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method POST">POST</span>
-        <span class="api-path">/api/send-email</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">发送邮件给订阅者</p>
-        <table class="api-table">
-          <tr><th>参数</th><th>类型</th><th>说明</th></tr>
-          <tr><td>subject</td><td>string</td><td>邮件主题（必填）</td></tr>
-          <tr><td>content</td><td>string</td><td>邮件内容（必填）</td></tr>
-        </table>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method GET">GET</span>
-        <span class="api-path">/api/email/config</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">获取邮件配置</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method POST">POST</span>
-        <span class="api-path">/api/email/config</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">保存邮件配置</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method POST">POST</span>
-        <span class="api-path">/api/email/test</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">发送测试邮件</p>
-        <table class="api-table">
-          <tr><th>参数</th><th>类型</th><th>说明</th></tr>
-          <tr><td>to</td><td>string</td><td>收件人邮箱（必填）</td></tr>
-        </table>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method POST">POST</span>
-        <span class="api-path">/api/ai/test</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">测试AI连接</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method POST">POST</span>
-        <span class="api-path">/api/ai/generate</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">AI内容生成</p>
-        <table class="api-table">
-          <tr><th>参数</th><th>类型</th><th>说明</th></tr>
-          <tr><td>text</td><td>string</td><td>原始文本</td></tr>
-          <tr><td>type</td><td>string</td><td>生成类型</td></tr>
-        </table>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method GET">GET</span>
-        <span class="api-path">/api/security/config</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">获取安全配置</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method POST">POST</span>
-        <span class="api-path">/api/security/config</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">更新安全配置</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method GET">GET</span>
-        <span class="api-path">/api/security/logs</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">获取安全日志</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method GET">GET</span>
-        <span class="api-path">/api/security/blocked</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">获取被封禁IP列表</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method POST">POST</span>
-        <span class="api-path">/api/security/unblock</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">解封IP</p>
-        <table class="api-table">
-          <tr><th>参数</th><th>类型</th><th>说明</th></tr>
-          <tr><td>ip</td><td>string</td><td>IP地址（必填）</td></tr>
-        </table>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method GET">GET</span>
-        <span class="api-path">/api/db-config</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">获取数据库配置</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method POST">POST</span>
-        <span class="api-path">/api/db-config</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">更新数据库配置</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method POST">POST</span>
-        <span class="api-path">/api/db-test</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">测试数据库连接</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method GET">GET</span>
-        <span class="api-path">/api/db-info</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">获取数据库信息</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method POST">POST</span>
-        <span class="api-path">/api/db-switch</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">切换数据库</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method POST">POST</span>
-        <span class="api-path">/api/db-init</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">初始化数据库</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method GET">GET</span>
-        <span class="api-path">/api/db-export</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">导出数据库</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method POST">POST</span>
-        <span class="api-path">/api/db-import</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">导入数据库</p>
-      </div>
-
-      <div class="api-item">
-        <span class="api-method POST">POST</span>
-        <span class="api-path">/api/db-migrate</span>
-        <span class="api-auth">管理员</span>
-        <p class="api-desc">迁移数据库</p>
-      </div>
-    </div>
 
-  </main></div>
+        <!-- ============ 用户接口 ============ -->
+        <div class="api-section" id="sec-user">
+          <h2>用户接口（需要用户登录） <span class="page-info" data-section-count></span></h2>
+          <p class="api-desc">认证方式：请求时携带 Cookie（booming.sid）</p>
+
+          <div class="api-item" data-method="GET" data-path="/api/user/profile" data-auth="用户" data-desc="获取当前用户信息">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/user/profile</span>
+            <span class="api-auth">用户</span>
+            <p class="api-desc">获取当前登录用户的资料。</p>
+          </div>
+
+          <div class="api-item" data-method="PUT" data-path="/api/user/profile" data-auth="用户" data-desc="更新当前用户信息">
+            <span class="api-method PUT">PUT</span>
+            <span class="api-path">/api/user/profile</span>
+            <span class="api-auth">用户</span>
+            <p class="api-desc">更新当前登录用户的资料。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>email</td><td>string</td><td>邮箱</td></tr>
+                <tr><td>realName</td><td>string</td><td>真实姓名</td></tr>
+                <tr><td>company</td><td>string</td><td>公司</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/user/security-logs" data-auth="用户" data-desc="获取当前用户的安全日志">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/user/security-logs</span>
+            <span class="api-auth">用户</span>
+            <p class="api-desc">获取当前用户的登录 / 安全事件记录。</p>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/user/software-status" data-auth="用户" data-desc="获取当前用户的软件授权状态">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/user/software-status</span>
+            <span class="api-auth">用户</span>
+            <p class="api-desc">获取当前用户已购软件的安装与授权状态。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/orders" data-auth="用户" data-desc="创建订单">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/orders</span>
+            <span class="api-auth">用户</span>
+            <p class="api-desc">创建订单。金额一律由服务端按商品表重算，不信任客户端传值。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>items</td><td>array</td><td>订单商品数组（最多 50 项）</td></tr>
+                <tr><td>paymentMethod</td><td>string</td><td>支付方式</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/orders" data-auth="用户" data-desc="获取当前用户的订单列表">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/orders</span>
+            <span class="api-auth">用户</span>
+            <p class="api-desc">获取当前登录用户的订单列表。</p>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/orders/:id" data-auth="用户" data-desc="获取订单详情">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/orders/:id</span>
+            <span class="api-auth">用户</span>
+            <p class="api-desc">获取当前用户的订单详情。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/orders/:id/verify" data-auth="用户" data-desc="验证验证码完成支付">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/orders/:id/verify</span>
+            <span class="api-auth">用户</span>
+            <p class="api-desc">提交支付验证码完成支付。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>verificationCode</td><td>string</td><td>验证码（必填）</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/orders/:id/details" data-auth="用户" data-desc="获取订单的完整信息">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/orders/:id/details</span>
+            <span class="api-auth">用户</span>
+            <p class="api-desc">获取订单的完整信息（含商品明细与授权码）。</p>
+          </div>
+        </div>
+
+        <!-- ============ 管理员接口 ============ -->
+        <div class="api-section" id="sec-admin">
+          <h2>管理员接口（需要管理员登录） <span class="page-info" data-section-count></span></h2>
+          <p class="api-desc">认证方式：请求时携带管理员会话 Cookie（booming.sid）</p>
+
+          <div class="api-item" data-method="GET" data-path="/api/admin/products" data-auth="管理员" data-desc="后台产品列表（含草稿）">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/admin/products</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">后台产品列表，<strong>包含草稿与已下架</strong>产品。</p>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/admin/products/:id" data-auth="管理员" data-desc="后台产品详情">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/admin/products/:id</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">后台读取单个产品（含草稿）。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/admin/products/:id/publish" data-auth="管理员" data-desc="上架产品">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/admin/products/:id/publish</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">把产品上架，前台可见。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/admin/products/:id/unpublish" data-auth="管理员" data-desc="下架产品">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/admin/products/:id/unpublish</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">把产品下架，前台立即不可见。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/products" data-auth="管理员" data-desc="添加产品">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/products</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">新建产品。产品类型（普通 / 课程 / 共享代码 / 开源）由服务端按入参判定并校验互斥规则。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>name</td><td>string</td><td>产品名称（必填）</td></tr>
+                <tr><td>shortName</td><td>string</td><td>产品短名（唯一标识）</td></tr>
+                <tr><td>category</td><td>string</td><td>分类</td></tr>
+                <tr><td>price</td><td>number</td><td>价格</td></tr>
+                <tr><td>pricingTiers</td><td>array</td><td>阶梯价格</td></tr>
+                <tr><td>description</td><td>string</td><td>简介</td></tr>
+                <tr><td>version</td><td>string</td><td>版本</td></tr>
+                <tr><td>platform</td><td>string</td><td>适用平台</td></tr>
+                <tr><td>features</td><td>array</td><td>功能点</td></tr>
+                <tr><td>icon</td><td>string</td><td>图标地址</td></tr>
+                <tr><td>featured</td><td>boolean</td><td>是否推荐</td></tr>
+                <tr><td>downloadUrl</td><td>string</td><td>下载地址</td></tr>
+                <tr><td>externalLink</td><td>string</td><td>外部链接</td></tr>
+                <tr><td>detailPage</td><td>string</td><td>详情页路径</td></tr>
+                <tr><td>image</td><td>string</td><td>配图地址</td></tr>
+                <tr><td>imageDarkBg</td><td>boolean</td><td>配图是否深色底</td></tr>
+                <tr><td>isCourse</td><td>boolean</td><td>是否课程型</td></tr>
+                <tr><td>isSharedCode</td><td>boolean</td><td>是否共享码</td></tr>
+                <tr><td>courseLinks</td><td>array</td><td>课程链接</td></tr>
+                <tr><td>repoUrls</td><td>array</td><td>开源仓库地址</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="PUT" data-path="/api/products/:id" data-auth="管理员" data-desc="更新产品">
+            <span class="api-method PUT">PUT</span>
+            <span class="api-path">/api/products/:id</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">更新产品，字段与 <code>POST /api/products</code> 一致（只传要改的字段）。</p>
+          </div>
+
+          <div class="api-item" data-method="PUT" data-path="/api/products/:id/detail" data-auth="管理员" data-desc="更新产品详情页">
+            <span class="api-method PUT">PUT</span>
+            <span class="api-path">/api/products/:id/detail</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">更新产品详情页内容。</p>
+          </div>
+
+          <div class="api-item" data-method="DELETE" data-path="/api/products/:id" data-auth="管理员" data-desc="删除产品">
+            <span class="api-method DELETE">DELETE</span>
+            <span class="api-path">/api/products/:id</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">删除产品。</p>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/admin/products/:productId/docs" data-auth="管理员" data-desc="列出产品全部文档">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/admin/products/:productId/docs</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">列出某产品的全部文档（含草稿）。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/admin/products/:productId/docs" data-auth="管理员" data-desc="新建产品文档">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/admin/products/:productId/docs</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">在某产品下新建一篇文档。</p>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/admin/docs/:docId" data-auth="管理员" data-desc="读取文档详情">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/admin/docs/:docId</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">读取单篇文档（含草稿）。</p>
+          </div>
+
+          <div class="api-item" data-method="PUT" data-path="/api/admin/docs/:docId" data-auth="管理员" data-desc="更新文档">
+            <span class="api-method PUT">PUT</span>
+            <span class="api-path">/api/admin/docs/:docId</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">更新单篇文档内容。</p>
+          </div>
+
+          <div class="api-item" data-method="DELETE" data-path="/api/admin/docs/:docId" data-auth="管理员" data-desc="删除文档">
+            <span class="api-method DELETE">DELETE</span>
+            <span class="api-path">/api/admin/docs/:docId</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">删除单篇文档。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/admin/docs/:docId/publish" data-auth="管理员" data-desc="发布文档">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/admin/docs/:docId/publish</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">发布单篇文档。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/admin/docs/:docId/unpublish" data-auth="管理员" data-desc="撤稿">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/admin/docs/:docId/unpublish</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">把文档撤稿（前台不可见）。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/upload-product-image" data-auth="管理员" data-desc="上传产品图片">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/upload-product-image</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">上传产品配图。<code>multipart/form-data</code>，字段名 <code>image</code>，上限 5MB。</p>
+          </div>
+
+          <div class="api-item" data-method="DELETE" data-path="/api/upload-product-image" data-auth="管理员" data-desc="删除已上传的产品图片">
+            <span class="api-method DELETE">DELETE</span>
+            <span class="api-path">/api/upload-product-image</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">删除一张已上传的产品图片。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/upload-software" data-auth="管理员" data-desc="上传软件文件">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/upload-software</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">上传软件安装包。<code>multipart/form-data</code>，字段名 <code>software</code>，上限 500MB。</p>
+          </div>
+
+          <div class="api-item" data-method="DELETE" data-path="/api/upload-software" data-auth="管理员" data-desc="删除已上传的软件文件">
+            <span class="api-method DELETE">DELETE</span>
+            <span class="api-path">/api/upload-software</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">删除一个已上传的软件文件。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/upload-doc-image" data-auth="管理员" data-desc="上传文档插图">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/upload-doc-image</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">上传文档正文插图。<code>multipart/form-data</code>，字段名 <code>file</code>，上限 5MB。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/upload-logo" data-auth="管理员" data-desc="上传站点 Logo">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/upload-logo</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">上传站点 Logo。<code>multipart/form-data</code>，字段名 <code>logo</code>，上限 2MB。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/upload-banner" data-auth="管理员" data-desc="上传首页横条图">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/upload-banner</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">上传首页横条图。<code>multipart/form-data</code>，字段名 <code>banner</code>，上限 5MB。</p>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/admin/news" data-auth="管理员" data-desc="后台动态列表">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/admin/news</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">后台动态列表（含草稿）。</p>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/admin/news/:id" data-auth="管理员" data-desc="后台动态详情">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/admin/news/:id</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">后台读取单条动态（含草稿）。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/admin/news" data-auth="管理员" data-desc="新建动态">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/admin/news</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">新建一条动态（默认草稿）。</p>
+          </div>
+
+          <div class="api-item" data-method="PUT" data-path="/api/admin/news/:id" data-auth="管理员" data-desc="更新动态">
+            <span class="api-method PUT">PUT</span>
+            <span class="api-path">/api/admin/news/:id</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">更新一条动态。</p>
+          </div>
+
+          <div class="api-item" data-method="DELETE" data-path="/api/admin/news/:id" data-auth="管理员" data-desc="删除动态">
+            <span class="api-method DELETE">DELETE</span>
+            <span class="api-path">/api/admin/news/:id</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">删除一条动态。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/admin/news/:id/publish" data-auth="管理员" data-desc="发布动态">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/admin/news/:id/publish</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">发布动态。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/admin/news/:id/unpublish" data-auth="管理员" data-desc="撤稿">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/admin/news/:id/unpublish</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">把动态撤稿。</p>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/orders/all" data-auth="管理员" data-desc="获取所有订单">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/orders/all</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">获取全站订单列表。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>filter</td><td>string</td><td>筛选：valid（有效）/ archived（归档）</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/orders/:id/generate-code" data-auth="管理员" data-desc="为订单生成支付验证码">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/orders/:id/generate-code</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">为订单生成支付验证码。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/orders/:id/generate-activation-codes" data-auth="管理员" data-desc="为订单生成授权码">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/orders/:id/generate-activation-codes</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">为订单批量生成激活码。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/admin/orders/:id/approve-payment" data-auth="管理员" data-desc="人工确认订单已支付">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/admin/orders/:id/approve-payment</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">人工确认订单支付成功（线下转账等场景）。</p>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/admin/user-software-status" data-auth="管理员" data-desc="查询用户软件状态">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/admin/user-software-status</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">查询全部「用户 × 软件」授权状态。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/admin/user-software-status/:id/lock" data-auth="管理员" data-desc="锁定用户的软件授权">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/admin/user-software-status/:id/lock</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">锁定一条用户软件授权记录。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/admin/user-software-status/:id/unlock" data-auth="管理员" data-desc="解锁用户的软件授权">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/admin/user-software-status/:id/unlock</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">解锁一条用户软件授权记录。</p>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/activations" data-auth="管理员" data-desc="获取所有激活记录">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/activations</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">获取所有激活记录（含按授权码关联出的有效期）。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>limit</td><td>number</td><td>每页条数，默认 100，上限 500</td></tr>
+                <tr><td>offset</td><td>number</td><td>偏移量，默认 0</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="PUT" data-path="/api/activations/:id" data-auth="管理员" data-desc="更新激活记录状态">
+            <span class="api-method PUT">PUT</span>
+            <span class="api-path">/api/activations/:id</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">更新激活记录状态。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>status</td><td>string</td><td>状态：active / inactive / blocked</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="DELETE" data-path="/api/activations/:id" data-auth="管理员" data-desc="删除激活记录">
+            <span class="api-method DELETE">DELETE</span>
+            <span class="api-path">/api/activations/:id</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">删除一条激活记录。</p>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/installs" data-auth="管理员" data-desc="获取所有安装记录">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/installs</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">获取所有安装记录。</p>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/installs/:id" data-auth="管理员" data-desc="获取单个安装记录">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/installs/:id</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">获取单条安装记录；不存在时返回 404。</p>
+          </div>
+
+          <div class="api-item" data-method="DELETE" data-path="/api/installs/:id" data-auth="管理员" data-desc="删除安装记录">
+            <span class="api-method DELETE">DELETE</span>
+            <span class="api-path">/api/installs/:id</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">删除一条安装记录。</p>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/support" data-auth="管理员" data-desc="获取所有工单">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/support</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">获取全部技术支持工单。</p>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/support/:id" data-auth="管理员" data-desc="获取工单详情">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/support/:id</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">获取单条工单详情。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/support/:id/reply" data-auth="管理员" data-desc="回复工单">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/support/:id/reply</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">回复工单并给提交人发邮件。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>message</td><td>string</td><td>回复内容（必填）</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="PUT" data-path="/api/support/:id/status" data-auth="管理员" data-desc="更新工单状态">
+            <span class="api-method PUT">PUT</span>
+            <span class="api-path">/api/support/:id/status</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">更新工单状态。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>status</td><td>string</td><td>状态：open / pending / resolved / closed</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/faqs" data-auth="管理员" data-desc="添加 FAQ">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/faqs</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">新增一条常见问题。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>question</td><td>string</td><td>问题（必填）</td></tr>
+                <tr><td>answer</td><td>string</td><td>答案（必填）</td></tr>
+                <tr><td>sortOrder</td><td>number</td><td>排序</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="PUT" data-path="/api/faqs/:id" data-auth="管理员" data-desc="更新 FAQ">
+            <span class="api-method PUT">PUT</span>
+            <span class="api-path">/api/faqs/:id</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">更新一条常见问题。</p>
+          </div>
+
+          <div class="api-item" data-method="DELETE" data-path="/api/faqs/:id" data-auth="管理员" data-desc="删除 FAQ">
+            <span class="api-method DELETE">DELETE</span>
+            <span class="api-path">/api/faqs/:id</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">删除一条常见问题。</p>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/admin/settings" data-auth="管理员" data-desc="读取后台系统设置">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/admin/settings</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">读取后台主题等系统设置（<code>system_settings</code> 表）。</p>
+          </div>
+
+          <div class="api-item" data-method="PUT" data-path="/api/admin/settings" data-auth="管理员" data-desc="保存后台系统设置">
+            <span class="api-method PUT">PUT</span>
+            <span class="api-path">/api/admin/settings</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">保存后台系统设置。字段有白名单校验，非法值返回 400。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>admin_theme</td><td>string</td><td>后台主题：b / c / d</td></tr>
+                <tr><td>admin_dark_mode</td><td>string</td><td>深色模式：0 / 1</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="PUT" data-path="/api/settings" data-auth="管理员" data-desc="更新网站设置">
+            <span class="api-method PUT">PUT</span>
+            <span class="api-path">/api/settings</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">更新网站设置（只传要改的字段）。图片地址过白名单，非法地址返回 400。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>companyName</td><td>string</td><td>公司 / 站点名称</td></tr>
+                <tr><td>description</td><td>string</td><td>站点简介</td></tr>
+                <tr><td>banners</td><td>array</td><td>首页横条配置</td></tr>
+                <tr><td>adminEmail</td><td>string</td><td>管理员邮箱</td></tr>
+                <tr><td>wechatId</td><td>string</td><td>微信号</td></tr>
+                <tr><td>email</td><td>object</td><td>邮件配置</td></tr>
+                <tr><td>ai</td><td>object</td><td>AI 配置</td></tr>
+                <tr><td>carddav</td><td>object</td><td>CardDAV 配置</td></tr>
+                <tr><td>siteTheme</td><td>string</td><td>前台主题</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/banners" data-auth="管理员" data-desc="保存首页横条">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/banners</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">整体保存首页横条配置（<strong>一次提交整份数组</strong>，不是单条增删改）。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>banners</td><td>array</td><td>横条数组（必填）</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/carddav" data-auth="管理员" data-desc="读取 CardDAV 配置（含明文密码）">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/carddav</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">读取 CardDAV 配置。<strong>含明文账号密码</strong>，仅管理员可用；对外接口请用 <code>/api/QueryCardDavServerList</code>。</p>
+          </div>
+
+          <div class="api-item" data-method="PUT" data-path="/api/carddav" data-auth="管理员" data-desc="更新 CardDAV 配置">
+            <span class="api-method PUT">PUT</span>
+            <span class="api-path">/api/carddav</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">更新 CardDAV 配置。</p>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/subscribers" data-auth="管理员" data-desc="获取订阅者列表">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/subscribers</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">获取邮件订阅者列表。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/send-email" data-auth="管理员" data-desc="发送邮件给订阅者">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/send-email</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">向订阅者群发邮件。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>subject</td><td>string</td><td>邮件主题（必填）</td></tr>
+                <tr><td>content</td><td>string</td><td>邮件内容（必填）</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/email/config" data-auth="管理员" data-desc="获取邮件配置">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/email/config</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">获取 SMTP 邮件配置。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/email/config" data-auth="管理员" data-desc="保存邮件配置">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/email/config</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">保存 SMTP 邮件配置。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/email/test" data-auth="管理员" data-desc="发送测试邮件">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/email/test</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">用当前 SMTP 配置发送一封测试邮件。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>to</td><td>string</td><td>收件人邮箱（必填）</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/ai/test" data-auth="管理员" data-desc="测试 AI 连接">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/ai/test</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">用给定的模型与 Key 发起一次最小请求，验证连通性。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>provider</td><td>string</td><td>服务商：openai / custom / …</td></tr>
+                <tr><td>apiKey</td><td>string</td><td>API Key（必填）</td></tr>
+                <tr><td>endpoint</td><td>string</td><td>接口地址（custom 必填）</td></tr>
+                <tr><td>model</td><td>string</td><td>模型名称（必填）</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/ai/generate" data-auth="管理员" data-desc="AI 内容生成">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/ai/generate</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">按设定的模型生成内容。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>text</td><td>string</td><td>原始文本</td></tr>
+                <tr><td>type</td><td>string</td><td>生成类型</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/security/config" data-auth="管理员" data-desc="获取安全配置">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/security/config</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">获取登录限流、封禁等安全配置。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/security/config" data-auth="管理员" data-desc="更新安全配置">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/security/config</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">更新安全配置。部分字段带二次确认码（如白名单修改）。</p>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/security/logs" data-auth="管理员" data-desc="列出服务端日志文件">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/security/logs</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">列出可读取的服务端日志文件。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>type</td><td>string</td><td>日志类型：login / operation / email / order / alert</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/security/logs/:date" data-auth="管理员" data-desc="读取指定日期的日志内容">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/security/logs/:date</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">读取指定日期的服务端日志内容。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>date</td><td>string</td><td>路径参数，格式必须为 YYYY-MM-DD</td></tr>
+                <tr><td>type</td><td>string</td><td>查询串，日志类型（可选）</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/security/blocked" data-auth="管理员" data-desc="获取被封禁 IP 列表">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/security/blocked</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">获取登录失败封禁的 IP 列表。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/security/unblock" data-auth="管理员" data-desc="解封 IP">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/security/unblock</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">解除登录封禁。未被封禁时返回 404。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>ip</td><td>string</td><td>要解封的 IP（必填）</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/security/api-blocked" data-auth="管理员" data-desc="获取被 API 限流封禁的 IP">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/security/api-blocked</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">获取因接口限流被临时封禁的 IP 列表。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/security/api-unblock" data-auth="管理员" data-desc="解除 API 限流封禁">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/security/api-unblock</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">解除接口限流封禁。IP 格式非法时返回 400。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>ip</td><td>string</td><td>要解封的 IP（必填）</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/db-config" data-auth="管理员" data-desc="获取数据库配置">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/db-config</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">获取当前数据库连接配置。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/db-config" data-auth="管理员" data-desc="更新数据库配置">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/db-config</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">更新数据库连接配置。</p>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/db-schema" data-auth="管理员" data-desc="获取数据库表结构">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/db-schema</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">读取当前库的全部表结构。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/db-test" data-auth="管理员" data-desc="测试数据库连接">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/db-test</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">用给定配置测试数据库连接（不写库）。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>mysql</td><td>object</td><td>连接参数 host / port / user / password / database</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/db-target-info" data-auth="管理员" data-desc="预览目标库表信息">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/db-target-info</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">列出目标库里的表与行数，用于复制前预览。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>type</td><td>string</td><td>目标类型：mysql</td></tr>
+                <tr><td>mysql</td><td>object</td><td>目标库连接参数</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/db-target-verify" data-auth="管理员" data-desc="校验目标库数据完整性">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/db-target-verify</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">校验目标库各表的数据完整性。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>type</td><td>string</td><td>目标类型：mysql</td></tr>
+                <tr><td>mysql</td><td>object</td><td>目标库连接参数</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/db-copy" data-auth="管理员" data-desc="把本站数据复制到目标库">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/db-copy</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">把本站数据复制到目标 MySQL。<strong>目标主机受限</strong>：必须是当前库同主机或 <code>DB_COPY_ALLOWED_HOSTS</code> 白名单内的主机，否则 403。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>type</td><td>string</td><td>目标类型：mysql</td></tr>
+                <tr><td>mysql</td><td>object</td><td>目标库连接参数</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/db-info" data-auth="管理员" data-desc="获取当前库表信息">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/db-info</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">列出当前库各表与行数。</p>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/db-verify" data-auth="管理员" data-desc="数据完整性校验">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/db-verify</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">对当前库做一次数据完整性校验。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/db-switch" data-auth="管理员" data-desc="切换数据库连接">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/db-switch</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">按当前配置重建连接池并切换数据库。切换后旧会话会失效。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>type</td><td>string</td><td>目标类型：mysql</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/db-init" data-auth="管理员" data-desc="初始化 / 修复表结构">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/db-init</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">建表 + 灌默认数据 + 完整性校验。<strong>全程幂等</strong>，可重复执行。</p>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/db-export" data-auth="管理员" data-desc="导出数据（JSON）">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/db-export</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">以 JSON 形式导出产品与设置。<strong>整库备份请用 <code>/api/admin/backup/*</code></strong>。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/db-import" data-auth="管理员" data-desc="导入数据（JSON）">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/db-import</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">导入产品与设置。图片地址不合法时返回 400 并说明原因。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/db-migrate" data-auth="管理员" data-desc="（已弃用）数据库迁移">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/db-migrate</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc"><strong>已弃用</strong>：该端点固定返回 501。迁移改用 <code>prisma/diff.js --apply</code>。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/admin/backup/create" data-auth="管理员" data-desc="立即备份数据库">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/admin/backup/create</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">用 mysqldump 生成一份整库快照，只保留最近 3 份。备份 / 恢复进行中时返回 409。</p>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/admin/backup/list" data-auth="管理员" data-desc="列出备份文件">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/admin/backup/list</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">列出服务器上的备份文件。</p>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/admin/backup/download/:filename" data-auth="管理员" data-desc="下载备份文件">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/admin/backup/download/:filename</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">下载指定的 .sql 备份文件（<code>application/sql</code> 附件）。文件名不合规返回 400。</p>
+          </div>
+
+          <div class="api-item" data-method="DELETE" data-path="/api/admin/backup/:filename" data-auth="管理员" data-desc="删除备份文件">
+            <span class="api-method DELETE">DELETE</span>
+            <span class="api-path">/api/admin/backup/:filename</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">删除指定备份文件。<code>before-restore-*</code> 与 <code>_uploaded-*</code> 不允许通过本接口删除。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/admin/backup/upload" data-auth="管理员" data-desc="上传本地 .sql 备份">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/admin/backup/upload</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">上传本地 .sql 备份文件。<code>multipart/form-data</code>，字段名 <code>sqlFile</code>，上限 100MB。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/admin/backup/restore" data-auth="管理员" data-desc="从备份恢复数据库">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/admin/backup/restore</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">用指定备份覆盖当前数据库。<strong>不可撤销</strong>；恢复前会自动再打一份 <code>before-restore-*</code> 快照。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>filename</td><td>string</td><td>备份文件名（必填）</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/admin/mcp/config" data-auth="管理员" data-desc="读取 MCP 配置">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/admin/mcp/config</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">读取 MCP 启用状态、Host 白名单、令牌统计与主令牌<b>掩码</b>。</p>
+          </div>
+
+          <div class="api-item" data-method="PUT" data-path="/api/admin/mcp/config" data-auth="管理员" data-desc="保存 MCP 配置">
+            <span class="api-method PUT">PUT</span>
+            <span class="api-path">/api/admin/mcp/config</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">保存 MCP 启用状态与 Host 白名单。Host 只接受纯主机名，最长 255 字符、最多 20 条。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>enabled</td><td>boolean</td><td>是否启用 MCP 端点</td></tr>
+                <tr><td>allowedHosts</td><td>array</td><td>Host 白名单（数组）</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/admin/mcp/master-token" data-auth="管理员" data-desc="读取 MCP 主令牌（默认只给掩码）">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/admin/mcp/master-token</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">读取 MCP 主令牌。<strong>默认只返回掩码</strong>；确实需要明文时带 <code>?reveal=1</code>。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>reveal</td><td>number</td><td>查询串，值为 1 时才返回明文令牌</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/admin/mcp/master-token" data-auth="管理员" data-desc="生成 / 轮换 MCP 主令牌">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/admin/mcp/master-token</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">生成或轮换主令牌。已存在令牌时必须带 <code>confirm: true</code>，否则返回 409。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>confirm</td><td>boolean</td><td>轮换已有令牌时必须为 true</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/admin/mcp/tokens" data-auth="管理员" data-desc="列出 MCP 令牌">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/admin/mcp/tokens</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">列出所有 MCP 令牌（含状态、作用域、最后使用时间）。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/admin/mcp/tokens" data-auth="管理员" data-desc="签发 MCP 令牌">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/admin/mcp/tokens</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">签发一枚带作用域的 MCP 令牌。<strong>明文只返回这一次</strong>，库里只存 sha256 摘要。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>name</td><td>string</td><td>令牌名称（必填，最长 100 字符）</td></tr>
+                <tr><td>scopes</td><td>array</td><td>作用域：news:read / news:write / product:read / product:write</td></tr>
+                <tr><td>expiresInDays</td><td>number</td><td>有效天数，0 表示永不过期，默认 90，上限 3650</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/admin/mcp/tokens/:id/revoke" data-auth="管理员" data-desc="吊销 MCP 令牌">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/admin/mcp/tokens/:id/revoke</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">吊销令牌，立即失效。必须带二次确认码。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>confirm</td><td>string</td><td>必须为字符串 REVOKE_TOKEN</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/logs/login" data-auth="管理员" data-desc="获取登录日志">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/logs/login</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">获取登录日志。分页接口，响应：<code>{ logs, total, limit, offset }</code>。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>limit</td><td>number</td><td>每页条数，默认 50，上限 200</td></tr>
+                <tr><td>offset</td><td>number</td><td>偏移量，默认 0</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/logs/operation" data-auth="管理员" data-desc="获取操作日志">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/logs/operation</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">获取操作日志。分页参数同 <code>/api/logs/login</code>。</p>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/logs/registration" data-auth="管理员" data-desc="获取注册日志">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/logs/registration</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">获取注册日志。分页参数同 <code>/api/logs/login</code>。</p>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/logs/activation" data-auth="管理员" data-desc="获取激活日志">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/logs/activation</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">获取激活日志。分页参数同 <code>/api/logs/login</code>。</p>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/logs/stats" data-auth="管理员" data-desc="获取系统统计">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/logs/stats</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">获取各表记录数等系统统计。</p>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/telemetry" data-auth="管理员" data-desc="获取遥测数据列表">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/telemetry</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">分页获取遥测记录。响应：<code>{ data, total, limit, offset }</code>。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>limit</td><td>number</td><td>每页条数，默认 100，上限 1000</td></tr>
+                <tr><td>offset</td><td>number</td><td>偏移量，默认 0</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/telemetry/:id" data-auth="管理员" data-desc="获取单条遥测记录">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/telemetry/:id</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">按 ID 读取单条遥测记录（后台「遥测详情」用它）。记录不存在时返回 404。</p>
+          </div>
+
+          <div class="api-item" data-method="GET" data-path="/api/telemetry/stats" data-auth="管理员" data-desc="获取遥测统计">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/telemetry/stats</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">获取遥测总数、24 小时新增、应用 / 平台分布。</p>
+          </div>
+
+          <div class="api-item" data-method="DELETE" data-path="/api/telemetry/:id" data-auth="管理员" data-desc="删除一条遥测记录">
+            <span class="api-method DELETE">DELETE</span>
+            <span class="api-path">/api/telemetry/:id</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">删除指定 ID 的遥测记录。</p>
+          </div>
+
+          <div class="api-item" data-method="DELETE" data-path="/api/telemetry" data-auth="管理员" data-desc="清空全部遥测数据">
+            <span class="api-method DELETE">DELETE</span>
+            <span class="api-path">/api/telemetry</span>
+            <span class="api-auth">管理员</span>
+            <p class="api-desc">清空全部遥测数据（TRUNCATE），不可恢复。</p>
+          </div>
+        </div>
+
+        <!-- ============ 初始化接口 ============ -->
+        <div class="api-section" id="sec-init">
+          <h2>初始化接口（仅安装向导期间可用） <span class="page-info" data-section-count></span></h2>
+          <p class="api-desc">站点完成初始化后这些接口会被闸门关闭（403 / 404）。</p>
+
+          <div class="api-item" data-method="GET" data-path="/api/init/status" data-auth="初始化" data-desc="读取安装向导状态">
+            <span class="api-method GET">GET</span>
+            <span class="api-path">/api/init/status</span>
+            <span class="api-auth">初始化</span>
+            <p class="api-desc">读取当前初始化进度（是否已建库、是否已创建管理员等）。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/init/test-db" data-auth="初始化" data-desc="测试数据库服务器连通性">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/init/test-db</span>
+            <span class="api-auth">初始化</span>
+            <p class="api-desc">用服务器级连接测试数据库是否可达（目标库还没建时也应能连上）。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>mysql</td><td>object</td><td>连接参数 host / port / user / password / database</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/init/save-db-config" data-auth="初始化" data-desc="写入数据库配置到 .env">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/init/save-db-config</span>
+            <span class="api-auth">初始化</span>
+            <p class="api-desc">把数据库配置写进 <code>.env</code> 并立即切换连接池。响应里的 <code>restartRequired</code> 表示还需重启进程。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>mysql</td><td>object</td><td>连接参数</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/init/init-db" data-auth="初始化" data-desc="建表并灌默认数据">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/init/init-db</span>
+            <span class="api-auth">初始化</span>
+            <p class="api-desc">建表 + 灌默认数据 + 完整性校验（幂等）。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/init/create-admin" data-auth="初始化" data-desc="创建管理员账号">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/init/create-admin</span>
+            <span class="api-auth">初始化</span>
+            <p class="api-desc">创建管理员账号。用户名 / 邮箱占用时返回 409。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>username</td><td>string</td><td>管理员用户名（必填）</td></tr>
+                <tr><td>password</td><td>string</td><td>密码（必填）</td></tr>
+                <tr><td>email</td><td>string</td><td>邮箱</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/init/complete-install" data-auth="初始化" data-desc="一次性完成安装">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/init/complete-install</span>
+            <span class="api-auth">初始化</span>
+            <p class="api-desc">建库 → 写 .env → 建表 → 建管理员 → 写站点设定 → 写初始化标志，一次完成。响应里的 <code>steps</code> / <code>failedStep</code> 说明实际跑到哪一步。</p>
+            <div class="table-container"><table class="api-table">
+              <thead>
+                <tr><th scope="col">参数</th><th scope="col">类型</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>db</td><td>object</td><td>数据库连接参数</td></tr>
+                <tr><td>admin</td><td>object</td><td>管理员账号信息</td></tr>
+                <tr><td>site</td><td>object</td><td>站点设定</td></tr>
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/init/upload-logo" data-auth="初始化" data-desc="安装向导上传 Logo">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/init/upload-logo</span>
+            <span class="api-auth">初始化</span>
+            <p class="api-desc">安装向导里上传站点 Logo。</p>
+          </div>
+        </div>
+
+        <!-- ============ 回调与定时任务 ============ -->
+        <div class="api-section" id="sec-system">
+          <h2>回调与定时任务（系统调用） <span class="page-info" data-section-count></span></h2>
+          <p class="api-desc">这些接口由外部系统或调度器调用，不面向前端用户。</p>
+
+          <div class="api-item" data-method="POST" data-path="/api/paypal/webhook" data-auth="系统" data-desc="PayPal 支付回调">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/paypal/webhook</span>
+            <span class="api-auth">系统</span>
+            <p class="api-desc">PayPal 支付结果回调（服务端到服务端）。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/cron/expire-check" data-auth="系统" data-desc="到期检查定时任务">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/cron/expire-check</span>
+            <span class="api-auth">系统</span>
+            <p class="api-desc">扫描到期订单并执行相应的授权回收。由调度器触发。</p>
+          </div>
+
+          <div class="api-item" data-method="POST" data-path="/api/cron/expiry-reminder" data-auth="系统" data-desc="到期提醒定时任务">
+            <span class="api-method POST">POST</span>
+            <span class="api-path">/api/cron/expiry-reminder</span>
+            <span class="api-auth">系统</span>
+            <p class="api-desc">向即将到期的用户发送提醒邮件。由调度器触发。</p>
+          </div>
+        </div>
+
+      </div>
+    </main>
+  </div>
 
   <script>
-    async function loadSettings() {
-      try {
-        const response = await fetch('/api/settings', { credentials: 'include' });
-        if (!response.ok && response.status === 401) {
-          window.location.href = '/login';
-          return;
-        }
-        const settings = await response.json();
+    (function () {
+      'use strict';
 
-        if (settings.companyName) {
-          document.getElementById('header-logo-text').textContent = ' ' + settings.companyName + ' 管理后台';
-          document.title = settings.companyName + ' - API接口文档';
-        }
-
-        // Logo 地址先过白名单再转义 —— 管理员可控的字段不能直接拼进 HTML。
-        const logoUrl = SafeHtml.escapeHtml(SafeHtml.safeImageUrl(settings.logo));
-        if (logoUrl) {
-          document.getElementById('header-logo-icon').outerHTML =
-            '<img src="' + logoUrl + '?t=' + Date.now() + '" alt="Logo" id="header-logo-icon" style="height:40px;width:auto;">';
-        }
-
-        // 应用主题
-        if (settings.siteTheme) {
-          document.documentElement.setAttribute('data-theme', settings.siteTheme);
-        }
-      } catch (error) {
-        console.error('Error loading settings:', error);
+      /**
+       * HTML 转义 —— 统一走 SafeHtml（public/js/safe-html.js），那里是唯一事实来源。
+       */
+      function escapeHtml(text) {
+        return SafeHtml.escapeHtml(text);
       }
-    }
 
-    document.addEventListener('DOMContentLoaded', loadSettings);
-
-    // 侧边栏子菜单切换
-    function toggleSidebarSubmenu(link) {
-      const submenu = link.nextElementSibling;
-      if (submenu && submenu.classList.contains('sidebar-submenu')) {
-        submenu.classList.toggle('open');
-        link.classList.toggle('open');
+      /** 由路径生成锚点 id（与目录里的链接保持一致） */
+      function anchorId(method, path) {
+        var slug = path.replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase();
+        return 'ep-' + method.toLowerCase() + '-' + slug;
       }
-    }
 
-    // 高亮当前页面
-    const currentPath = window.location.pathname;
-    document.querySelectorAll('.sidebar-nav a').forEach(link => {
-      const href = link.getAttribute('href');
-      if (href === currentPath || href === currentPath + '/') {
-        link.classList.add('active');
-        const submenu = link.closest('.sidebar-submenu');
-        if (submenu) {
-          submenu.classList.add('open');
-          const parentLink = submenu.previousElementSibling;
-          if (parentLink) parentLink.classList.add('open');
+      var items = [];
+      var sections = [];
+
+      function collect() {
+        var sectionNodes = document.querySelectorAll('#api-body .api-section');
+        for (var i = 0; i < sectionNodes.length; i++) {
+          var section = sectionNodes[i];
+          var title = section.querySelector('h2').textContent.trim();
+          sections.push({ id: section.id, title: title });
+          var itemNodes = section.querySelectorAll('.api-item');
+          for (var j = 0; j < itemNodes.length; j++) {
+            var item = itemNodes[j];
+            var method = item.getAttribute('data-method');
+            var path = item.getAttribute('data-path');
+            var id = anchorId(method, path);
+            item.id = id;
+            item.setAttribute('data-search', [
+              method, path, item.getAttribute('data-desc') || '', item.getAttribute('data-auth') || ''
+            ].join(' ').toLowerCase());
+            items.push({ node: item, id: id, method: method, path: path, section: section.id });
+          }
         }
       }
-    });
+
+      function buildToc() {
+        var toc = document.getElementById('api-toc');
+        var html = '';
+        for (var i = 0; i < sections.length; i++) {
+          var section = sections[i];
+          html += '<h3 class="section-header"><a class="nav-link" href="#' + section.id + '">' +
+            escapeHtml(section.title.replace(/\s*\d+\s*个接口\s*$/, '')) + '</a></h3>';
+          for (var j = 0; j < items.length; j++) {
+            var item = items[j];
+            if (item.section !== section.id) continue;
+            html += '<a class="api-item" href="#' + item.id + '" data-target="' + item.id + '">' +
+              '<span class="api-method ' + escapeHtml(item.method) + '">' + escapeHtml(item.method) + '</span>' +
+              '<span class="api-path">' + escapeHtml(item.path) + '</span></a>';
+          }
+        }
+        toc.innerHTML = html;
+        document.getElementById('api-toc-count').textContent = items.length + ' 个接口';
+      }
+
+      function applyFilter() {
+        var keywordInput = document.getElementById('api-search');
+        var authInput = document.getElementById('api-auth-filter');
+        var keyword = keywordInput.value.trim().toLowerCase();
+        var auth = authInput.value;
+
+        var sectionCounts = {};
+        var visible = 0;
+
+        for (var i = 0; i < items.length; i++) {
+          var item = items[i];
+          var haystack = item.node.getAttribute('data-search') || '';
+          var matchKeyword = !keyword || haystack.indexOf(keyword) !== -1;
+          var matchAuth = !auth || item.node.getAttribute('data-auth') === auth;
+          var show = matchKeyword && matchAuth;
+          item.node.style.display = show ? '' : 'none';
+          sectionCounts[item.section] = (sectionCounts[item.section] || 0) + (show ? 1 : 0);
+          if (show) visible++;
+        }
+
+        for (var s = 0; s < sections.length; s++) {
+          var section = sections[s];
+          var node = document.getElementById(section.id);
+          var count = sectionCounts[section.id] || 0;
+          node.style.display = count ? '' : 'none';
+          var counter = node.querySelector('[data-section-count]');
+          if (counter) counter.textContent = count + ' 个接口';
+        }
+
+        var tocLinks = document.querySelectorAll('#api-toc a[data-target]');
+        for (var t = 0; t < tocLinks.length; t++) {
+          var link = tocLinks[t];
+          var target = document.getElementById(link.getAttribute('data-target'));
+          link.style.display = target && target.style.display !== 'none' ? '' : 'none';
+        }
+
+        document.getElementById('api-search-count').textContent = visible
+          ? '匹配 ' + visible + ' / ' + items.length + ' 个接口'
+          : '没有匹配的接口（共 ' + items.length + ' 个）';
+      }
+
+      document.addEventListener('DOMContentLoaded', function () {
+        collect();
+        buildToc();
+        applyFilter();
+
+        document.getElementById('api-search').addEventListener('input', applyFilter);
+        document.getElementById('api-auth-filter').addEventListener('change', applyFilter);
+      });
+    })();
   </script>
-  <script src="/js/admin-theme.js" defer></script>
-  <script src="/js/lucide-icons.js"></script>
-  <script src="/js/admin-sidebar.js?v=20260622-2300" defer></script>
+  <script src="/js/admin-theme.js?v=20261222c" defer></script>
+  <script src="/js/lucide-icons.js?v=20261222c"></script>
+  <script src="/js/admin-sidebar.js?v=20261222c" defer></script>
 </body>
 </html>

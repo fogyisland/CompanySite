@@ -7,51 +7,68 @@
   <link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/themes/theme-variables.css">
-  <link rel="stylesheet" href="/css/pages/admin.css?v=20260623-1503">
-  <link rel="stylesheet" href="/css/admin-theme.css?v=20260623-1503">
-  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20260622-1700">
+  <link rel="stylesheet" href="/css/pages/admin.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-theme.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20261222b">
   <!-- 安全渲染工具：转义 / 地址白名单的唯一事实来源（public/js/safe-html.js） -->
-  <script src="/js/safe-html.js?v=1"></script>
+  <script src="/js/safe-html.js?v=20261222c"></script>
+  <script src="/js/toast.js?v=20261222c"></script>
+  <script src="/js/admin-core.js?v=20261222c"></script>
 </head>
 <body>
   <div class="admin-layout">
     <main class="admin-main settings-page">
-      <h1 class="page-title">AI设置</h1>
-      <p class="page-desc">配置AI服务提供商，支持OpenAI、Claude等</p>
+      <div class="page-header">
+        <div>
+          <h1>AI设置</h1>
+          <p class="page-desc">配置AI服务提供商，支持 OpenAI、Claude 与 OpenAI 兼容的自定义端点</p>
+        </div>
+        <div class="admin-actions">
+          <a href="/admin" class="btn btn-back">&larr; 返回</a>
+        </div>
+      </div>
 
-      <div class="alert" id="message"></div>
+      <!-- 加载失败提示：.alert 默认隐藏，.alert-error 才显示 -->
+      <div class="alert" id="load-error" role="alert" aria-live="polite"></div>
 
       <!-- AI 配置 -->
       <div class="settings-card">
         <div class="settings-group">
           <h3 class="settings-heading">AI连接配置</h3>
           <div class="field">
-            <label style="display:flex;align-items:center;gap:8px;">
-              <input type="checkbox" id="ai-enabled" style="width:auto;">
-              <span>启用AI功能</span>
-            </label>
+            <div class="checkbox-field">
+              <input type="checkbox" id="ai-enabled">
+              <label for="ai-enabled">启用AI功能</label>
+            </div>
           </div>
           <div class="field">
-            <label>AI服务商</label>
-            <select id="ai-provider" onchange="toggleCustomEndpoint()">
+            <label for="ai-provider">AI服务商</label>
+            <select id="ai-provider">
               <option value="openai">OpenAI (GPT)</option>
               <option value="claude">Anthropic (Claude)</option>
               <option value="custom">自定义 (OpenAI兼容)</option>
             </select>
           </div>
           <div class="field">
-            <label>API Key</label>
-            <input type="password" id="ai-api-key" placeholder="sk-..." autocomplete="off">
-            <p class="field-hint">您的API密钥将安全存储</p>
+            <label for="ai-api-key">API Key</label>
+            <div class="slug-input-group">
+              <input type="password" id="ai-api-key" placeholder="sk-..." autocomplete="off">
+              <button type="button" class="btn btn-secondary btn-sm" data-toggle-password="ai-api-key"
+                      aria-label="显示 API Key" aria-pressed="false">显示</button>
+            </div>
+            <p class="field-hint">
+              已保存的密钥不会回显，这里始终是空的。<strong>留空表示不修改现有密钥</strong>；
+              只有重新输入才会覆盖它。
+            </p>
           </div>
           <div class="field">
-            <label>API Endpoint</label>
-            <input type="text" id="ai-endpoint" placeholder="https://api.openai.com/v1">
-            <p class="field-hint">自定义AI服务时需填写完整URL</p>
+            <label for="ai-endpoint">API Endpoint</label>
+            <input type="text" id="ai-endpoint" placeholder="https://api.openai.com/v1" autocomplete="off">
+            <p class="field-hint" id="ai-endpoint-hint">自定义AI服务时需填写完整URL</p>
           </div>
           <div class="field">
-            <label>模型名称</label>
-            <input type="text" id="ai-model" placeholder="gpt-3.5-turbo" list="model-suggestions">
+            <label for="ai-model">模型名称</label>
+            <input type="text" id="ai-model" placeholder="gpt-3.5-turbo" list="model-suggestions" autocomplete="off">
             <datalist id="model-suggestions">
               <option value="gpt-3.5-turbo">
               <option value="gpt-4">
@@ -61,9 +78,9 @@
               <option value="claude-3-opus-20240229">
             </datalist>
           </div>
-          <div class="field-row" style="margin-top:16px;">
-            <button class="btn-secondary" onclick="testConnection()">测试连接</button>
-            <button class="btn-primary" onclick="saveSettings()">保存设置</button>
+          <div class="btn-group">
+            <button type="button" class="btn btn-secondary" id="btn-test-connection">测试连接</button>
+            <button type="button" class="btn btn-primary" id="btn-save-ai" disabled>保存设置</button>
           </div>
         </div>
       </div>
@@ -75,8 +92,8 @@
           <div class="field">
             <p><strong>1. 获取API Key</strong></p>
             <p class="field-hint">
-              OpenAI: <a href="https://platform.openai.com/api-keys" target="_blank">platform.openai.com</a><br>
-              Claude: <a href="https://console.anthropic.com/settings/keys" target="_blank">console.anthropic.com</a>
+              OpenAI: <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer">platform.openai.com</a><br>
+              Claude: <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer">console.anthropic.com</a>
             </p>
           </div>
           <div class="field">
@@ -89,122 +106,229 @@
           </div>
         </div>
       </div>
-
-      <div class="form-actions-back">
-        <a href="/admin-product" class="link-back">← 返回</a>
-      </div>
     </main>
   </div>
 
   <script>
-    let settings = {};
+    (function () {
+      'use strict';
 
-    async function loadSettings() {
-      try {
-        const response = await fetch('/api/settings', { credentials: 'include' });
-        if (!response.ok && response.status === 401) {
-          window.location.href = '/login';
+      /** 各服务商的官方端点（非 custom 时固定使用）。 */
+      const PROVIDER_DEFAULT_ENDPOINT = {
+        openai: 'https://api.openai.com/v1',
+        claude: 'https://api.anthropic.com/v1'
+      };
+
+      /** 页面内的设置缓存（统一用 aiConfig，与后端列名一致）。 */
+      let settings = {};
+
+      const saveButton = document.getElementById('btn-save-ai');
+
+      /** 转义统一走 SafeHtml（public/js/safe-html.js），那里是唯一事实来源。 */
+      function escapeHtml(text) {
+        return SafeHtml.escapeHtml(text);
+      }
+
+      /** 渲染页面级错误条（.alert 默认隐藏，.alert-error 才显示）。 */
+      function setPageError(message) {
+        const box = document.getElementById('load-error');
+        if (!box) return;
+        if (message) {
+          box.className = 'alert alert-error';
+          box.textContent = message;
+        } else {
+          box.className = 'alert';
+          box.textContent = '';
+        }
+      }
+
+      /** 密码框的显示 / 隐藏切换（双向）。 */
+      function bindPasswordToggles() {
+        document.querySelectorAll('[data-toggle-password]').forEach((button) => {
+          const input = document.getElementById(button.dataset.togglePassword);
+          if (!input) return;
+          button.addEventListener('click', () => {
+            const willShow = input.type === 'password';
+            input.type = willShow ? 'text' : 'password';
+            button.textContent = willShow ? '隐藏' : '显示';
+            button.setAttribute('aria-label', willShow ? '隐藏 API Key' : '显示 API Key');
+            button.setAttribute('aria-pressed', willShow ? 'true' : 'false');
+          });
+        });
+      }
+
+      /**
+       * 服务商切换：非 custom 时端点字段禁用并显示该服务商的固定端点。
+       *
+       * 以前这里只改 placeholder，字段仍然可编辑并且会被一起提交 ——
+       * 选了 openai 却把 Claude 的端点存进去，服务端就会拿着错的地址去请求。
+       */
+      function toggleCustomEndpoint() {
+        const provider = document.getElementById('ai-provider').value;
+        const endpointInput = document.getElementById('ai-endpoint');
+        const hint = document.getElementById('ai-endpoint-hint');
+        const isCustom = provider === 'custom';
+
+        endpointInput.disabled = !isCustom;
+        if (isCustom) {
+          endpointInput.placeholder = 'https://your-proxy.example.com/v1';
+          if (hint) hint.textContent = '自定义AI服务时需填写完整URL（会直接请求该地址）';
+        } else {
+          const fallback = PROVIDER_DEFAULT_ENDPOINT[provider] || PROVIDER_DEFAULT_ENDPOINT.openai;
+          endpointInput.value = '';
+          endpointInput.placeholder = fallback;
+          if (hint) {
+            hint.textContent = '当前服务商固定使用端点：' + fallback
+              + '；如需走代理或自建网关，请选择「自定义 (OpenAI兼容)」';
+          }
+        }
+      }
+
+      /**
+       * 加载 AI 设置。
+       *
+       * GET /api/settings 会把 aiConfig.apiKey 抹掉（敏感字段不外发），
+       * 所以表单里的 Key 永远是空的 —— 必须在 UI 上说清楚「留空 = 不修改」，
+       * 并且保存时不要把空串一起提交（否则会把已存的密钥清空）。
+       */
+      async function loadSettings() {
+        try {
+          const data = await AdminCore.api('/api/settings');
+          settings = data || {};
+
+          if (settings.companyName) {
+            document.title = settings.companyName + ' - AI设置';
+          }
+
+          const ai = settings.aiConfig || settings.ai || {};
+          document.getElementById('ai-enabled').checked = !!ai.enabled;
+          document.getElementById('ai-provider').value = ai.provider || 'openai';
+          document.getElementById('ai-api-key').value = '';
+          document.getElementById('ai-model').value = ai.model || 'gpt-3.5-turbo';
+
+          toggleCustomEndpoint();
+          if (ai.provider === 'custom' && ai.endpoint) {
+            document.getElementById('ai-endpoint').value = ai.endpoint;
+          }
+
+          setPageError('');
+          if (saveButton) saveButton.disabled = false;
+        } catch (error) {
+          console.error('[ai] 加载设置失败:', error);
+          if (saveButton) saveButton.disabled = true;
+          setPageError('AI 设置加载失败：' + error.message
+            + '（为避免用空值覆盖线上配置，保存按钮已禁用，请刷新页面重试）');
+        }
+      }
+
+      /** 收集要提交的 AI 配置。 */
+      function collectAiConfig() {
+        const provider = document.getElementById('ai-provider').value;
+        const apiKey = document.getElementById('ai-api-key').value.trim();
+        const model = document.getElementById('ai-model').value.trim();
+        const endpointInput = document.getElementById('ai-endpoint');
+
+        const payload = {
+          enabled: document.getElementById('ai-enabled').checked,
+          provider: provider,
+          model: model || 'gpt-3.5-turbo'
+        };
+
+        if (provider === 'custom') {
+          payload.endpoint = endpointInput.value.trim();
+        } else {
+          payload.endpoint = PROVIDER_DEFAULT_ENDPOINT[provider] || PROVIDER_DEFAULT_ENDPOINT.openai;
+        }
+
+        // 关键：Key 为空时**不提交这个字段**。
+        // 提交空串会把库里已经存好的密钥覆盖成空，管理员不重敲 Key 就点保存即丢密钥。
+        if (apiKey) payload.apiKey = apiKey;
+
+        return payload;
+      }
+
+      /** 保存 AI 设置 */
+      async function saveAiSettings() {
+        const payload = collectAiConfig();
+        if (payload.provider === 'custom' && !payload.endpoint) {
+          AdminCore.toast('选择自定义服务商时必须填写完整的 API Endpoint', 'warn');
           return;
         }
-        settings = await response.json();
 
-        if (settings.companyName) {
-          document.getElementById('header-logo-text').textContent = ' ' + settings.companyName + ' 管理后台';
-          document.title = settings.companyName + ' - AI设置';
+        try {
+          await AdminCore.api('/api/settings', {
+            method: 'PUT',
+            body: { aiConfig: payload }
+          });
+          settings.aiConfig = payload;
+          // 保存后把输入框清空，避免让人误以为密钥还在输入框里（它只是没提交）
+          document.getElementById('ai-api-key').value = '';
+          AdminCore.toast('设置已保存', 'success');
+          await loadSettings();
+        } catch (error) {
+          console.error('[ai] 保存设置失败:', error);
+          AdminCore.toast('保存失败：' + error.message, 'error');
         }
-        // Logo 地址先过白名单再转义 —— 管理员可控的字段不能直接拼进 HTML。
-        const logoUrl = SafeHtml.escapeHtml(SafeHtml.safeImageUrl(settings.logo));
-        if (logoUrl) {
-          document.getElementById('header-logo-icon').outerHTML =
-            '<img src="' + logoUrl + '?t=' + Date.now() + '" alt="Logo" id="header-logo-icon" style="height:40px;width:auto;">';
-        }
-        if (settings.siteTheme) {
-          document.documentElement.setAttribute('data-theme', settings.siteTheme);
-        }
-
-        const ai = settings.aiConfig || settings.ai || {};
-        document.getElementById('ai-enabled').checked = ai.enabled || false;
-        document.getElementById('ai-provider').value = ai.provider || 'openai';
-        document.getElementById('ai-api-key').value = ai.apiKey || '';
-        document.getElementById('ai-endpoint').value = ai.endpoint || '';
-        document.getElementById('ai-model').value = ai.model || 'gpt-3.5-turbo';
-      } catch (error) {
-        console.error('Error loading settings:', error);
-        showMessage('加载设置失败', 'error');
       }
-    }
 
-    function showMessage(text, type) {
-      const msg = document.getElementById('message');
-      msg.textContent = text;
-      msg.className = 'alert alert-' + type;
-      msg.style.display = 'block';
-      setTimeout(() => msg.style.display = 'none', 4000);
-    }
+      /** 测试连接 */
+      async function testConnection() {
+        const apiKey = document.getElementById('ai-api-key').value.trim();
+        const provider = document.getElementById('ai-provider').value;
+        const endpoint = document.getElementById('ai-endpoint').value.trim();
+        const model = document.getElementById('ai-model').value.trim();
 
-    function toggleCustomEndpoint() {
-      const provider = document.getElementById('ai-provider').value;
-      const endpointInput = document.getElementById('ai-endpoint');
-      endpointInput.placeholder = provider === 'claude' ? 'https://api.anthropic.com/v1' : 'https://api.openai.com/v1';
-    }
-
-    async function saveSettings() {
-      const ai = {
-        enabled: document.getElementById('ai-enabled').checked,
-        provider: document.getElementById('ai-provider').value,
-        apiKey: document.getElementById('ai-api-key').value,
-        endpoint: document.getElementById('ai-endpoint').value,
-        model: document.getElementById('ai-model').value
-      };
-      try {
-        const response = await fetch('/api/settings', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify({ ai })
-        });
-        if (response.ok) {
-          showMessage('设置已保存', 'success');
-          settings.ai = ai;
-        } else {
-          showMessage('保存失败', 'error');
+        if (!apiKey) {
+          AdminCore.toast('请先输入 API Key（已保存的密钥不会回显，测试连接需要重新输入）', 'warn');
+          document.getElementById('ai-api-key').focus();
+          return;
         }
-      } catch (error) {
-        console.error('Error saving settings:', error);
-        showMessage('保存失败', 'error');
-      }
-    }
-
-    async function testConnection() {
-      const apiKey = document.getElementById('ai-api-key').value;
-      const provider = document.getElementById('ai-provider').value;
-      const endpoint = document.getElementById('ai-endpoint').value;
-      const model = document.getElementById('ai-model').value;
-
-      if (!apiKey) { showMessage('请先输入API Key', 'error'); return; }
-
-      try {
-        const response = await fetch('/api/ai/test', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-          body: JSON.stringify({ provider, apiKey, endpoint, model })
-        });
-        const result = await response.json();
-        if (result.success) {
-          showMessage('连接测试成功', 'success');
-        } else {
-          showMessage('连接失败: ' + result.error, 'error');
+        if (!model) {
+          AdminCore.toast('请填写模型名称', 'warn');
+          return;
         }
-      } catch (error) {
-        showMessage('连接失败', 'error');
-      }
-    }
 
-    document.addEventListener('DOMContentLoaded', loadSettings);
+        try {
+          const result = await AdminCore.api('/api/ai/test', {
+            method: 'POST',
+            body: { provider, apiKey, endpoint, model }
+          });
+          if (result && result.success) {
+            AdminCore.toast((result && result.message) || '连接测试成功', 'success');
+          } else {
+            AdminCore.toast('连接失败: ' + ((result && result.error) || '未知错误'), 'error');
+          }
+        } catch (error) {
+          console.error('[ai] 连接测试失败:', error);
+          AdminCore.toast('连接失败: ' + error.message, 'error');
+        }
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        bindPasswordToggles();
+
+        const providerSelect = document.getElementById('ai-provider');
+        if (providerSelect) providerSelect.addEventListener('change', toggleCustomEndpoint);
+
+        const testButton = document.getElementById('btn-test-connection');
+        if (testButton) {
+          testButton.addEventListener('click', () => {
+            AdminCore.withBusy(testButton, () => testConnection(), '测试中...');
+          });
+        }
+
+        if (saveButton) {
+          saveButton.addEventListener('click', () => {
+            AdminCore.withBusy(saveButton, () => saveAiSettings(), '保存中...');
+          });
+        }
+
+        loadSettings();
+      });
+    })();
   </script>
-  <script src="/js/admin-theme.js" defer></script>
-  <script src="/js/lucide-icons.js"></script>
-  <script src="/js/admin-sidebar.js?v=20260622-2300" defer></script>
+  <script src="/js/admin-theme.js?v=20261222c" defer></script>
+  <script src="/js/lucide-icons.js?v=20261222c"></script>
+  <script src="/js/admin-sidebar.js?v=20261222c" defer></script>
 </body>
 </html>

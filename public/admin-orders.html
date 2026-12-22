@@ -7,194 +7,266 @@
   <link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/themes/theme-variables.css">
-  <link rel="stylesheet" href="/css/pages/admin.css?v=20260623-1503">
-  <link rel="stylesheet" href="/css/admin-theme.css?v=20260623-1503">
-  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20260622-1700">
+  <link rel="stylesheet" href="/css/pages/admin.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-theme.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20261222b">
   <!-- 安全渲染工具：转义 / 地址白名单的唯一事实来源（public/js/safe-html.js） -->
-  <script src="/js/safe-html.js?v=1"></script>
+  <script src="/js/safe-html.js?v=20261222c"></script>
+  <script src="/js/toast.js?v=20261222c"></script>
+  <script src="/js/admin-core.js?v=20261222c"></script>
 </head>
 <body>
   <div class="admin-layout">
     <main class="admin-main">
       <div class="page-header">
-        <h1>订单管理</h1>
+        <div>
+          <h1>订单管理</h1>
+          <p class="page-desc">统计口径为当前页签返回的订单；「总收入」= 已支付 + 已完成订单的金额合计。</p>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn btn-secondary btn-sm" id="refresh-btn">刷新</button>
+        </div>
       </div>
-
-      <div class="message" id="message"></div>
 
       <div class="stats-grid">
         <div class="stat-card">
-          <div class="number" id="total-orders">0</div>
+          <div class="number" id="total-orders">—</div>
           <div class="label">总订单</div>
         </div>
         <div class="stat-card">
-          <div class="number" id="pending-orders">0</div>
+          <div class="number" id="pending-orders">—</div>
           <div class="label">待支付</div>
         </div>
         <div class="stat-card">
-          <div class="number" id="paid-orders">0</div>
-          <div class="label">已支付</div>
+          <div class="number" id="paid-orders">—</div>
+          <div class="label">已支付 / 已完成</div>
         </div>
         <div class="stat-card">
-          <div class="number" id="total-amount">¥0</div>
-          <div class="label">总收入</div>
+          <div class="number" id="total-amount">—</div>
+          <div class="label">总收入（已支付 + 已完成）</div>
         </div>
       </div>
 
-      <div class="tabs">
-        <button class="tab-btn active" onclick="switchTab('valid')">有效订单</button>
-        <button class="tab-btn" onclick="switchTab('archived')">归档订单</button>
+      <div class="tabs" role="tablist" aria-label="订单归档状态">
+        <button type="button" class="tab-btn active" role="tab" id="tab-valid" data-tab="valid"
+                aria-selected="true" aria-controls="orders-panel">有效订单</button>
+        <button type="button" class="tab-btn" role="tab" id="tab-archived" data-tab="archived"
+                aria-selected="false" aria-controls="orders-panel">归档订单</button>
       </div>
 
-      <div class="card">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>订单号</th>
-              <th>用户</th>
-              <th>商品</th>
-              <th>金额</th>
-              <th>状态</th>
-              <th>下单时间</th>
-              <th>操作</th>
-            </tr>
-          </thead>
-          <tbody id="orders-tbody">
-            <tr><td colspan="7" class="empty-state">加载中...</td></tr>
-          </tbody>
-        </table>
+      <div class="card" id="orders-panel" role="tabpanel" aria-labelledby="tab-valid">
+        <div class="table-container">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">订单号</th>
+                <th scope="col">用户</th>
+                <th scope="col">商品</th>
+                <th scope="col">金额</th>
+                <th scope="col">状态</th>
+                <th scope="col">下单时间</th>
+                <th scope="col">操作</th>
+              </tr>
+            </thead>
+            <tbody id="orders-tbody">
+              <tr><td colspan="7" class="loading-state">加载中...</td></tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </main>
   </div>
 
   <script>
-    let orders = [];
-    let currentTab = 'valid';
-
-    async function loadSettings() {
-      try {
-        const response = await fetch('/api/settings', { credentials: 'include' });
-        if (!response.ok && response.status === 401) {
-          window.location.href = '/login';
-          return;
-        }
-        const settings = await response.json();
-        if (settings.companyName) {
-          document.getElementById('header-logo-text').textContent = ' ' + settings.companyName + ' 管理后台';
-          document.title = settings.companyName + ' - 订单管理';
-        }
-        // Logo 地址先过白名单再转义 —— 管理员可控的字段不能直接拼进 HTML。
-        const logoUrl = SafeHtml.escapeHtml(SafeHtml.safeImageUrl(settings.logo));
-        if (logoUrl) {
-          document.getElementById('header-logo-icon').outerHTML =
-            '<img src="' + logoUrl + '?t=' + Date.now() + '" alt="Logo" id="header-logo-icon" style="height:40px;width:auto;">';
-        }
-      } catch (error) {
-        console.error('Error loading settings:', error);
-      }
-    }
-
-    async function loadOrders() {
-      try {
-        const response = await fetch('/api/orders', { credentials: 'include' });
-        if (!response.ok && response.status === 401) {
-          window.location.href = '/login';
-          return;
-        }
-        orders = await response.json();
-        renderTable();
-        updateStats();
-      } catch (error) {
-        console.error('Error loading orders:', error);
-        document.getElementById('orders-tbody').innerHTML =
-          '<tr><td colspan="7" class="empty-state" style="color:#ef4444;">加载失败</td></tr>';
-      }
-    }
-
-    function renderTable() {
-      const tbody = document.getElementById('orders-tbody');
-      const filtered = orders.filter(o => currentTab === 'archived' ? o.isArchived : !o.isArchived);
-      if (!filtered || filtered.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" class="empty-state">暂无订单</td></tr>';
-        return;
-      }
-      tbody.innerHTML = filtered.map(order => {
-        const statusBadge = getStatusBadge(order.status);
-        const items = order.items ? order.items.map(i => i.name).join(', ') : '-';
-        return `
-          <tr>
-            <td><code style="background:#f1f5f9;padding:2px 6px;border-radius:4px;">${escapeHtml(order.orderNumber || order.id)}</code></td>
-            <td>${escapeHtml(order.userId || '-')}</td>
-            <td>${escapeHtml(items)}</td>
-            <td><strong style="color:#3b82f6;">¥${order.totalAmount}</strong></td>
-            <td>${statusBadge}</td>
-            <td>${formatDate(order.createdAt)}</td>
-            <td class="table-actions">
-              <a href="/order-detail?id=${order.id}" class="btn-edit">查看</a>
-            </td>
-          </tr>
-        `;
-      }).join('');
-    }
-
-    function getStatusBadge(status) {
-      const badges = {
-        'pending': '<span class="badge badge-warning">待支付</span>',
-        'paid': '<span class="badge badge-success">已支付</span>',
-        'cancelled': '<span class="badge badge-danger">已取消</span>',
-        'completed': '<span class="badge badge-info">已完成</span>'
-      };
-      return badges[status] || `<span class="badge badge-neutral">${escapeHtml(status)}</span>`;
-    }
-
-    function formatDate(dateStr) {
-      if (!dateStr) return '-';
-      return new Date(dateStr).toLocaleString('zh-CN');
-    }
-
-    function updateStats() {
-      const total = orders.length;
-      const pending = orders.filter(o => o.status === 'pending').length;
-      const paid = orders.filter(o => o.status === 'paid').length;
-      const totalAmount = orders.filter(o => o.status === 'paid').reduce((sum, o) => sum + (o.totalAmount || 0), 0);
-      document.getElementById('total-orders').textContent = total;
-      document.getElementById('pending-orders').textContent = pending;
-      document.getElementById('paid-orders').textContent = paid;
-      document.getElementById('total-amount').textContent = '¥' + totalAmount;
-    }
-
-    function switchTab(tab) {
-      currentTab = tab;
-      document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
-      event.target.classList.add('active');
-      renderTable();
-    }
-
-    function toggleSidebarSubmenu(link) {
-      const submenu = link.nextElementSibling;
-      if (submenu && submenu.classList.contains('sidebar-submenu')) {
-        submenu.classList.toggle('open');
-        link.classList.toggle('open');
-      }
-    }
-
     /**
-     * HTML 转义 —— 统一走 SafeHtml（public/js/safe-html.js），那里是唯一事实来源。
+     * 订单管理（管理员）。
      *
-     * 原实现（div.textContent → innerHTML）只转义 & < >、**不转义引号**，
-     * 放在属性上下文里形同虚设；`if (!text) return ''` 还会把数字 0 变成空串。
+     * 关键点：
+     * - 数据源必须是 GET /api/orders/all（管理员全量订单，含 userName / userEmail）。
+     *   旧的 GET /api/orders 是 requireUserAuth + getOrdersByUserId，只返回
+     *   **当前登录账号自己**的订单，管理员看到的是个人订单，统计长期为 0。
+     * - 归档页签用 filter=archived，该端点会顺带触发 24 小时未支付订单的归档逻辑。
+     * - 所有请求走 AdminCore.api（自动带 cookie、401 跳登录、非 2xx 抛错），
+     *   页面不再自己判断 401、也不再把 {error} 当数据用。
      */
-    function escapeHtml(text) {
-      return SafeHtml.escapeHtml(text);
-    }
+    (function () {
+      'use strict';
 
-    document.addEventListener('DOMContentLoaded', () => {
-      loadSettings();
-      loadOrders();
-    });
+      var tbody = document.getElementById('orders-tbody');
+      var currentTab = 'valid';
+      var orders = [];
+
+      function escapeHtml(value) {
+        return SafeHtml.escapeHtml(value);
+      }
+
+      function formatAmount(value) {
+        var amount = Number(value);
+        if (!isFinite(amount)) amount = 0;
+        return '¥' + amount.toFixed(2);
+      }
+
+      function formatDate(dateStr) {
+        if (!dateStr) return '-';
+        var date = new Date(dateStr);
+        if (isNaN(date.getTime())) return '-';
+        return date.toLocaleString('zh-CN');
+      }
+
+      function getStatusBadge(status) {
+        var map = {
+          pending: { cls: 'badge-warning', text: '待支付' },
+          paid: { cls: 'badge-success', text: '已支付' },
+          cancelled: { cls: 'badge-danger', text: '已取消' },
+          completed: { cls: 'badge-info', text: '已完成' }
+        };
+        var item = map[status] || { cls: 'badge-neutral', text: status || '未知状态' };
+        return '<span class="badge ' + item.cls + '">' + escapeHtml(item.text) + '</span>';
+      }
+
+      function setTab(tab) {
+        currentTab = tab === 'archived' ? 'archived' : 'valid';
+
+        var tabs = document.querySelectorAll('.tab-btn[data-tab]');
+        for (var i = 0; i < tabs.length; i += 1) {
+          var btn = tabs[i];
+          var isActive = btn.getAttribute('data-tab') === currentTab;
+          btn.classList.toggle('active', isActive);
+          btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+        }
+
+        var panel = document.getElementById('orders-panel');
+        if (panel) {
+          panel.setAttribute('aria-labelledby', currentTab === 'archived' ? 'tab-archived' : 'tab-valid');
+        }
+      }
+
+      function renderLoading() {
+        tbody.innerHTML = '<tr><td colspan="7" class="loading-state">加载中...</td></tr>';
+      }
+
+      function renderError(message) {
+        tbody.innerHTML =
+          '<tr><td colspan="7" class="empty-state error">加载失败：' + escapeHtml(message) +
+          ' <button type="button" class="btn btn-sm" data-action="retry">重试</button></td></tr>';
+      }
+
+      function renderEmpty() {
+        tbody.innerHTML =
+          '<tr><td colspan="7" class="empty-state">' +
+          (currentTab === 'archived' ? '暂无归档订单' : '暂无有效订单') +
+          '</td></tr>';
+      }
+
+      function renderTable() {
+        if (!orders.length) {
+          renderEmpty();
+          return;
+        }
+
+        tbody.innerHTML = orders.map(function (order) {
+          var itemNames = '';
+          if (Array.isArray(order.items)) {
+            itemNames = order.items
+              .map(function (item) { return item && item.name ? item.name : ''; })
+              .filter(Boolean)
+              .join('、');
+          }
+          // 用户列优先显示姓名，其次邮箱，最后才回落到 userId
+          var userLabel = order.userName || order.userEmail || order.userId || '-';
+          var orderNo = order.orderNumber || order.id || '-';
+          var detailHref = '/order-detail?id=' + encodeURIComponent(order.id);
+
+          return '' +
+            '<tr>' +
+              '<td><span class="code-chip">' + escapeHtml(orderNo) + '</span></td>' +
+              '<td>' + escapeHtml(userLabel) + '</td>' +
+              '<td class="cell-truncate">' + escapeHtml(itemNames || '-') + '</td>' +
+              '<td><strong>' + escapeHtml(formatAmount(order.totalAmount)) + '</strong></td>' +
+              '<td>' + getStatusBadge(order.status) + '</td>' +
+              '<td>' + escapeHtml(formatDate(order.createdAt)) + '</td>' +
+              '<td class="table-actions">' +
+                '<a class="btn btn-sm btn-view" href="' + escapeHtml(detailHref) + '">查看</a>' +
+              '</td>' +
+            '</tr>';
+        }).join('');
+      }
+
+      function updateStats() {
+        var total = orders.length;
+        var pending = 0;
+        var paid = 0;
+        var revenue = 0;
+
+        for (var i = 0; i < orders.length; i += 1) {
+          var order = orders[i];
+          if (order.status === 'pending') pending += 1;
+          // 口径：paid 与 completed 都算「已收款」，收入一并计入
+          if (order.status === 'paid' || order.status === 'completed') {
+            paid += 1;
+            var amount = Number(order.totalAmount);
+            if (isFinite(amount)) revenue += amount;
+          }
+        }
+
+        document.getElementById('total-orders').textContent = String(total);
+        document.getElementById('pending-orders').textContent = String(pending);
+        document.getElementById('paid-orders').textContent = String(paid);
+        document.getElementById('total-amount').textContent = formatAmount(Math.round(revenue * 100) / 100);
+      }
+
+      function resetStats() {
+        document.getElementById('total-orders').textContent = '—';
+        document.getElementById('pending-orders').textContent = '—';
+        document.getElementById('paid-orders').textContent = '—';
+        document.getElementById('total-amount').textContent = '—';
+      }
+
+      async function loadOrders() {
+        renderLoading();
+        try {
+          var data = await AdminCore.api('/api/orders/all?filter=' + encodeURIComponent(currentTab));
+          orders = Array.isArray(data) ? data : [];
+          updateStats();
+          renderTable();
+        } catch (error) {
+          if (error && error.isAuthError) return;   // 已在跳登录页
+          console.error('[admin-orders] 加载订单失败:', error);
+          orders = [];
+          resetStats();
+          renderError(error && error.message ? error.message : '未知错误');
+        }
+      }
+
+      // 页签切换：显式传参 + 事件委托，不再依赖隐式全局 event
+      document.querySelector('.tabs').addEventListener('click', function (event) {
+        var btn = event.target.closest('.tab-btn[data-tab]');
+        if (!btn) return;
+        var tab = btn.getAttribute('data-tab');
+        if (tab === currentTab) return;
+        setTab(tab);
+        loadOrders();
+      });
+
+      // 错误态「重试」按钮
+      tbody.addEventListener('click', function (event) {
+        var btn = event.target.closest('[data-action="retry"]');
+        if (!btn) return;
+        loadOrders();
+      });
+
+      document.getElementById('refresh-btn').addEventListener('click', function (event) {
+        AdminCore.withBusy(event.currentTarget, loadOrders, '刷新中...');
+      });
+
+      document.addEventListener('DOMContentLoaded', function () {
+        setTab('valid');
+        loadOrders();
+      });
+    })();
   </script>
-  <script src="/js/admin-theme.js" defer></script>
-  <script src="/js/lucide-icons.js"></script>
-  <script src="/js/admin-sidebar.js?v=20260622-2300" defer></script>
+  <script src="/js/admin-theme.js?v=20261222c" defer></script>
+  <script src="/js/lucide-icons.js?v=20261222c"></script>
+  <script src="/js/admin-sidebar.js?v=20261222c" defer></script>
 </body>
 </html>

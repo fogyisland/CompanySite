@@ -7,60 +7,64 @@
   <link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/themes/theme-variables.css">
-  <link rel="stylesheet" href="/css/pages/admin.css?v=20260623-1503">
-  <link rel="stylesheet" href="/css/admin-theme.css?v=20260623-1503">
-  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20260622-1700">
+  <link rel="stylesheet" href="/css/pages/admin.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-theme.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20261222b">
   <!-- 安全渲染工具：转义 / 地址白名单的唯一事实来源（public/js/safe-html.js） -->
-  <script src="/js/safe-html.js?v=1"></script>
+  <script src="/js/safe-html.js?v=20261222c"></script>
+  <script src="/js/toast.js?v=20261222c"></script>
+  <script src="/js/admin-core.js?v=20261222c"></script>
 </head>
 <body>
   <div class="admin-layout">
     <main class="admin-main">
-    <div class="page-header">
-      <h1>FAQ管理</h1>
-      <button class="btn-add" onclick="showAddForm()">添加FAQ</button>
-    </div>
+      <div class="page-header">
+        <h1>FAQ管理</h1>
+        <div class="actions">
+          <button type="button" class="btn-add" id="btn-show-add-form">添加FAQ</button>
+        </div>
+      </div>
 
-    <div class="message" id="message"></div>
+      <div class="message" id="message"></div>
 
-    <!-- Add/Edit Form -->
-    <div class="form-card edit-form" id="edit-form">
-      <h3 style="margin-bottom: 20px;" id="form-title">添加FAQ</h3>
-      <input type="hidden" id="faq-id">
-      <div class="form-group">
-        <label>问题</label>
-        <input type="text" id="faq-question" placeholder="请输入问题">
+      <!-- Add/Edit Form -->
+      <div class="form-card edit-form" id="edit-form">
+        <h3 class="section-title" id="form-title">添加FAQ</h3>
+        <input type="hidden" id="faq-id">
+        <div class="form-group">
+          <label for="faq-question">问题</label>
+          <input type="text" id="faq-question" placeholder="请输入问题">
+        </div>
+        <div class="form-group">
+          <label for="faq-answer">答案</label>
+          <textarea id="faq-answer" placeholder="请输入答案"></textarea>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn-add" id="btn-save-faq">保存</button>
+          <button type="button" class="btn-cancel" id="btn-hide-form">取消</button>
+        </div>
       </div>
-      <div class="form-group">
-        <label>答案</label>
-        <textarea id="faq-answer" placeholder="请输入答案"></textarea>
-      </div>
-      <div class="form-actions">
-        <button class="btn-add" onclick="saveFaq()">保存</button>
-        <button class="btn-cancel" onclick="hideForm()">取消</button>
-      </div>
-    </div>
 
-    <!-- FAQ List -->
-    <div class="form-card">
-      <table class="faq-table">
-        <thead>
-          <tr>
-            <th style="width: 50px;">ID</th>
-            <th>问题</th>
-            <th>答案</th>
-            <th style="width: 150px;">操作</th>
-          </tr>
-        </thead>
-        <tbody id="faq-table">
-          <!-- FAQs loaded dynamically -->
-        </tbody>
-      </table>
-      <div class="empty-state" id="empty-state" style="display: none;">
-        <p>暂无FAQ，请点击"添加FAQ"创建</p>
+      <!-- FAQ List -->
+      <div class="form-card">
+        <div class="table-container">
+          <table class="faq-table">
+            <thead>
+              <tr>
+                <th scope="col">ID</th>
+                <th scope="col">问题</th>
+                <th scope="col">答案</th>
+                <th scope="col">操作</th>
+              </tr>
+            </thead>
+            <tbody id="faq-table">
+              <tr><td colspan="4" class="loading-state">加载中...</td></tr>
+            </tbody>
+          </table>
+        </div>
       </div>
-    </div>
-  </main></div>
+    </main>
+  </div>
 
   <script>
     /**
@@ -75,72 +79,55 @@
 
     let faqs = [];
 
-    // 加载设置
-    async function loadSettings() {
-      try {
-        const response = await fetch('/api/settings', { credentials: 'include' });
-        if (!response.ok && response.status === 401) {
-          window.location.href = '/login';
-          return;
-        }
-        const settings = await response.json();
+    /** 表格三态：加载中 / 空 / 错误（带重试）。 */
+    function renderTableState(html) {
+      document.getElementById('faq-table').innerHTML = html;
+    }
 
-        if (settings.companyName) {
-          document.getElementById('header-logo-text').textContent = ' ' + settings.companyName + ' 管理后台';
-          document.title = settings.companyName + ' - FAQ管理';
-        }
+    function renderLoadingState() {
+      renderTableState('<tr><td colspan="4" class="loading-state">加载中...</td></tr>');
+    }
 
-        // Logo 地址先过白名单再转义 —— 管理员可控的字段不能直接拼进 HTML。
-        const logoUrl = SafeHtml.escapeHtml(SafeHtml.safeImageUrl(settings.logo));
-        if (logoUrl) {
-          document.getElementById('header-logo-icon').outerHTML =
-            '<img src="' + logoUrl + '?t=' + Date.now() + '" alt="Logo" id="header-logo-icon" style="height:40px;width:auto;">';
-        }
-
-        // 应用主题
-        if (settings.siteTheme) {
-          document.documentElement.setAttribute('data-theme', settings.siteTheme);
-        }
-      } catch (error) {
-        console.error('Error loading settings:', error);
-      }
+    function renderErrorState(message) {
+      renderTableState(
+        '<tr><td colspan="4" class="empty-state error">FAQ列表加载失败：' + escapeHtml(message || '未知错误') +
+        '<div><button type="button" class="btn btn-secondary btn-sm" data-action="reload">重试</button></div></td></tr>'
+      );
     }
 
     // 加载FAQs
     async function loadFaqs() {
+      renderLoadingState();
       try {
-        const response = await fetch('/api/faqs', { credentials: 'include' });
-        faqs = await response.json();
+        const data = await AdminCore.api('/api/faqs');
+        faqs = Array.isArray(data) ? data : ((data && data.faqs) || []);
         renderTable();
       } catch (error) {
-        console.error('Error loading FAQs:', error);
+        console.error('加载FAQ失败:', error);
+        if (error && error.isAuthError) return;
+        renderErrorState(error && error.message);
         showMessage('加载FAQ失败', 'error');
       }
     }
 
     // 渲染表格
     function renderTable() {
-      const tbody = document.getElementById('faq-table');
-      const emptyState = document.getElementById('empty-state');
-
       if (!faqs || faqs.length === 0) {
-        tbody.innerHTML = '';
-        emptyState.style.display = 'block';
+        renderTableState('<tr><td colspan="4" class="empty-state">暂无FAQ，请点击「添加FAQ」创建</td></tr>');
         return;
       }
 
-      emptyState.style.display = 'none';
-      tbody.innerHTML = faqs.map(faq => `
-        <tr>
-          <td>${escapeHtml(faq.id)}</td>
-          <td>${escapeHtml(faq.question)}</td>
-          <td style="max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(faq.answer)}</td>
-          <td class="actions">
-            <button class="btn-edit" onclick="editFaq(${escapeHtml(faq.id)})">编辑</button>
-            <button class="btn-delete" onclick="deleteFaq(${escapeHtml(faq.id)})">删除</button>
-          </td>
-        </tr>
-      `).join('');
+      renderTableState(faqs.map(faq => (
+        '<tr>' +
+          '<td>' + escapeHtml(faq.id) + '</td>' +
+          '<td>' + escapeHtml(faq.question) + '</td>' +
+          '<td class="cell-truncate">' + escapeHtml(faq.answer) + '</td>' +
+          '<td class="table-actions">' +
+            '<button type="button" class="btn-edit" data-action="edit" data-id="' + escapeHtml(faq.id) + '">编辑</button>' +
+            '<button type="button" class="btn-delete" data-action="delete" data-id="' + escapeHtml(faq.id) + '">删除</button>' +
+          '</td>' +
+        '</tr>'
+      )).join(''));
     }
 
     // 显示添加表单
@@ -154,8 +141,11 @@
 
     // 编辑FAQ
     function editFaq(id) {
-      const faq = faqs.find(f => f.id === id);
-      if (!faq) return;
+      const faq = faqs.find(f => String(f.id) === String(id));
+      if (!faq) {
+        AdminCore.toast('未找到该FAQ，请刷新列表', 'error');
+        return;
+      }
 
       document.getElementById('form-title').textContent = '编辑FAQ';
       document.getElementById('faq-id').value = faq.id;
@@ -170,70 +160,62 @@
     }
 
     // 保存FAQ
-    async function saveFaq() {
+    async function saveFaq(button) {
       const id = document.getElementById('faq-id').value;
       const question = document.getElementById('faq-question').value.trim();
       const answer = document.getElementById('faq-answer').value.trim();
 
       if (!question || !answer) {
         showMessage('问题和答案不能为空', 'error');
+        AdminCore.toast('问题和答案不能为空', 'error');
         return;
       }
 
-      try {
-        let response;
-        if (id) {
-          // 更新
-          response = await fetch('/api/faqs/' + id, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ question, answer }),
-            credentials: 'include'
-          });
-        } else {
-          // 添加
-          response = await fetch('/api/faqs', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ question, answer }),
-            credentials: 'include'
-          });
-        }
-
-        if (response.ok) {
+      await AdminCore.withBusy(button, async () => {
+        try {
+          if (id) {
+            // 更新
+            await AdminCore.api('/api/faqs/' + encodeURIComponent(id), {
+              method: 'PUT',
+              body: { question, answer }
+            });
+          } else {
+            // 添加
+            await AdminCore.api('/api/faqs', {
+              method: 'POST',
+              body: { question, answer }
+            });
+          }
           showMessage(id ? 'FAQ更新成功' : 'FAQ添加成功', 'success');
           hideForm();
           loadFaqs();
-        } else {
-          const data = await response.json();
-          showMessage(data.error || '保存失败', 'error');
+        } catch (error) {
+          console.error('保存FAQ失败:', error);
+          if (error && error.isAuthError) return;
+          const msg = '保存失败：' + ((error && error.message) || '未知错误');
+          showMessage(msg, 'error');
+          AdminCore.toast(msg, 'error');
         }
-      } catch (error) {
-        console.error('Error saving FAQ:', error);
-        showMessage('保存失败', 'error');
-      }
+      }, '保存中...');
     }
 
     // 删除FAQ
-    async function deleteFaq(id) {
+    async function deleteFaq(id, button) {
       if (!confirm('确定要删除这个FAQ吗？')) return;
 
-      try {
-        const response = await fetch('/api/faqs/' + id, {
-          method: 'DELETE',
-          credentials: 'include'
-        });
-
-        if (response.ok) {
+      await AdminCore.withBusy(button, async () => {
+        try {
+          await AdminCore.api('/api/faqs/' + encodeURIComponent(id), { method: 'DELETE' });
           showMessage('FAQ删除成功', 'success');
           loadFaqs();
-        } else {
-          showMessage('删除失败', 'error');
+        } catch (error) {
+          console.error('删除FAQ失败:', error);
+          if (error && error.isAuthError) return;
+          const msg = '删除失败：' + ((error && error.message) || '未知错误');
+          showMessage(msg, 'error');
+          AdminCore.toast(msg, 'error');
         }
-      } catch (error) {
-        console.error('Error deleting FAQ:', error);
-        showMessage('删除失败', 'error');
-      }
+      }, '删除中...');
     }
 
     function showMessage(text, type) {
@@ -245,37 +227,36 @@
       }, 4000);
     }
 
-    document.addEventListener('DOMContentLoaded', () => {
-      loadSettings();
+    // === 事件绑定 ===
+    document.getElementById('btn-show-add-form').addEventListener('click', showAddForm);
+    document.getElementById('btn-hide-form').addEventListener('click', hideForm);
+    document.getElementById('btn-save-faq').addEventListener('click', function() { saveFaq(this); });
+
+    // 表格按钮统一走事件委托：renderTable 只拼 data-* 属性，不拼 onclick。
+    document.getElementById('faq-table').addEventListener('click', function(e) {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      const action = btn.dataset.action;
+      if (action === 'reload') {
+        loadFaqs();
+        return;
+      }
+      if (action === 'edit') {
+        editFaq(btn.dataset.id);
+        return;
+      }
+      if (action === 'delete') {
+        deleteFaq(btn.dataset.id, btn);
+      }
+    });
+
+    // Init
+    document.addEventListener('DOMContentLoaded', function() {
       loadFaqs();
     });
-
-    // 侧边栏子菜单切换
-    function toggleSidebarSubmenu(link) {
-      const submenu = link.nextElementSibling;
-      if (submenu && submenu.classList.contains('sidebar-submenu')) {
-        submenu.classList.toggle('open');
-        link.classList.toggle('open');
-      }
-    }
-
-    // 高亮当前页面
-    const currentPath = window.location.pathname;
-    document.querySelectorAll('.sidebar-nav a').forEach(link => {
-      const href = link.getAttribute('href');
-      if (href === currentPath || href === currentPath + '/') {
-        link.classList.add('active');
-        const submenu = link.closest('.sidebar-submenu');
-        if (submenu) {
-          submenu.classList.add('open');
-          const parentLink = submenu.previousElementSibling;
-          if (parentLink) parentLink.classList.add('open');
-        }
-      }
-    });
   </script>
-  <script src="/js/admin-theme.js" defer></script>
-  <script src="/js/lucide-icons.js"></script>
-  <script src="/js/admin-sidebar.js?v=20260622-2300" defer></script>
+  <script src="/js/admin-theme.js?v=20261222c" defer></script>
+  <script src="/js/lucide-icons.js?v=20261222c"></script>
+  <script src="/js/admin-sidebar.js?v=20261222c" defer></script>
 </body>
 </html>

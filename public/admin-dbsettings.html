@@ -7,103 +7,108 @@
   <link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/themes/theme-variables.css">
-  <link rel="stylesheet" href="/css/pages/admin.css?v=20261030-1">
-  <link rel="stylesheet" href="/css/admin-theme.css?v=20260623-1503">
-  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20260622-1700">
+  <link rel="stylesheet" href="/css/pages/admin.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-theme.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20261222b">
   <!-- 安全渲染工具：转义 / 地址白名单的唯一事实来源（public/js/safe-html.js） -->
-  <script src="/js/safe-html.js?v=1"></script>
+  <script src="/js/safe-html.js?v=20261222c"></script>
+  <script src="/js/toast.js?v=20261222c"></script>
+  <script src="/js/admin-core.js?v=20261222c"></script>
 </head>
 <body>
   <div class="admin-layout">
     <main class="admin-main settings-page">
-      <h1 class="page-title">数据库设置</h1>
-      <p class="page-desc">管理数据库连接配置和数据备份</p>
-
-      <div class="settings-tabs">
-        <button type="button" class="settings-tab active" data-tab="connection">数据库连接配置</button>
-        <button type="button" class="settings-tab" data-tab="schema">表结构维护</button>
-        <button type="button" class="settings-tab" data-tab="backup">数据备份与恢复</button>
+      <div class="page-header">
+        <div>
+          <h1>数据库设置</h1>
+          <p class="page-desc">管理数据库连接配置、表结构与数据备份</p>
+        </div>
+        <div class="admin-actions">
+          <a href="/admin" class="btn btn-back">&larr; 返回</a>
+        </div>
       </div>
 
-      <div class="settings-panel" id="panel-connection">
-        <div class="alert" id="message"></div>
+      <!-- 加载失败提示：.alert 默认隐藏，.alert-error 才显示 -->
+      <div class="alert" id="load-error" role="alert" aria-live="polite"></div>
 
+      <div class="settings-tabs" role="tablist" aria-label="数据库设置">
+        <button type="button" class="settings-tab active" role="tab" id="tab-connection"
+                aria-controls="panel-connection" aria-selected="true" data-tab="connection">数据库连接配置</button>
+        <button type="button" class="settings-tab" role="tab" id="tab-schema"
+                aria-controls="panel-schema" aria-selected="false" tabindex="-1" data-tab="schema">表结构维护</button>
+        <button type="button" class="settings-tab" role="tab" id="tab-backup"
+                aria-controls="panel-backup" aria-selected="false" tabindex="-1" data-tab="backup">数据备份与恢复</button>
+      </div>
+
+      <div class="settings-panel" id="panel-connection" role="tabpanel" aria-labelledby="tab-connection" tabindex="0">
         <div class="settings-card">
           <div class="settings-group">
             <h3 class="settings-heading">MySQL 连接配置<span id="db-config-source" class="config-source-badge"></span></h3>
             <div class="field">
-              <label>主机地址</label>
+              <label for="mysql-host">主机地址</label>
               <input type="text" id="mysql-host" autocomplete="off" spellcheck="false">
             </div>
             <div class="field-row">
               <div class="field">
-                <label>端口</label>
+                <label for="mysql-port">端口</label>
                 <input type="text" id="mysql-port" inputmode="numeric" autocomplete="off">
               </div>
               <div class="field">
-                <label>数据库名</label>
+                <label for="mysql-database">数据库名</label>
                 <input type="text" id="mysql-database" autocomplete="off" spellcheck="false">
               </div>
             </div>
             <div class="field-row">
               <div class="field">
-                <label>用户名</label>
+                <label for="mysql-user">用户名</label>
                 <input type="text" id="mysql-user" autocomplete="off" spellcheck="false">
               </div>
               <div class="field">
-                <label>密码</label>
-                <input type="password" id="mysql-password" autocomplete="new-password" placeholder="******">
+                <label for="mysql-password">密码</label>
+                <div class="slug-input-group">
+                  <input type="password" id="mysql-password" autocomplete="new-password" placeholder="******">
+                  <button type="button" class="btn btn-secondary btn-sm" data-toggle-password="mysql-password"
+                          aria-label="显示密码" aria-pressed="false">显示</button>
+                </div>
                 <p class="field-hint">留空或保持 ****** 表示不修改现有密码。</p>
               </div>
             </div>
             <p class="field-hint" id="db-config-note" hidden></p>
             <div class="form-actions-bar">
-              <button type="button" class="btn-secondary" id="btn-db-test">测试连接</button>
-              <button type="button" class="btn-primary" id="btn-db-save">写入 .env 并保存</button>
+              <button type="button" class="btn btn-secondary" id="btn-db-test" disabled>测试连接</button>
+              <button type="button" class="btn btn-primary" id="btn-db-save" disabled>写入 .env 并保存</button>
             </div>
           </div>
         </div>
-
-        <div class="form-actions-back">
-          <a href="/admin-product" class="link-back">← 返回</a>
-        </div>
       </div>
 
-      <div class="settings-panel" id="panel-schema" hidden>
-        <div class="alert" id="schema-message"></div>
-
+      <div class="settings-panel" id="panel-schema" role="tabpanel" aria-labelledby="tab-schema" tabindex="0" hidden>
         <div class="settings-card">
           <div class="settings-group">
             <h3 class="settings-heading">初始化 / 修复表结构</h3>
-            <p class="field-hint" style="margin-top: 0; margin-bottom: 14px;">
+            <p class="field-hint">
               建表用 CREATE TABLE IF NOT EXISTS，补列用 ALTER TABLE（列已存在则跳过），
               默认数据只在目标表为空时写入。整个过程幂等，可以重复执行。
             </p>
-            <div class="form-actions-bar" style="margin-top: 0;">
-              <button type="button" class="btn-primary" id="btn-db-init">初始化 / 修复表结构</button>
+            <div class="form-actions-bar">
+              <button type="button" class="btn btn-primary" id="btn-db-init">初始化 / 修复表结构</button>
             </div>
             <div id="schema-table-container"></div>
           </div>
         </div>
-
-        <div class="form-actions-back">
-          <a href="/admin-product" class="link-back">← 返回</a>
-        </div>
       </div>
 
-      <div class="settings-panel" id="panel-backup" hidden>
-        <div id="backup-alert"></div>
-
+      <div class="settings-panel" id="panel-backup" role="tabpanel" aria-labelledby="tab-backup" tabindex="0" hidden>
         <div class="backup-warning">
-          ⚠️ <strong>恢复操作</strong>会覆盖所有数据库内容且不可撤销。建议在恢复前先下载当前备份。
+          ⚠ <strong>恢复操作</strong>会覆盖所有数据库内容且不可撤销。建议在恢复前先下载当前备份。
         </div>
 
         <div class="backup-section">
           <h3>立即备份</h3>
-          <p style="color: var(--admin-text-secondary); margin: 0 0 12px; font-size: var(--admin-font-size-base);">
+          <p class="field-hint">
             创建当前数据库的完整快照，保存到服务器并保留最近 3 份。
           </p>
-          <button type="button" id="btn-create-backup" class="admin-btn-primary">立即备份</button>
+          <button type="button" id="btn-create-backup" class="btn btn-primary">立即备份</button>
         </div>
 
         <div class="backup-section">
@@ -115,27 +120,34 @@
 
         <div class="backup-section">
           <h3>从本地 .sql 文件恢复</h3>
-          <p style="color: var(--admin-text-secondary); margin: 0 0 12px; font-size: var(--admin-font-size-base);">
+          <p class="field-hint">
             上传本地 .sql 文件并立即恢复。文件最大 100 MB。
           </p>
-          <input type="file" id="upload-sql-input" accept=".sql" style="margin-bottom: 12px;">
-          <br>
-          <button type="button" id="btn-upload-restore" class="admin-btn-primary" style="background: var(--admin-danger, #cf222e);">上传并恢复</button>
+          <div class="field">
+            <label for="upload-sql-input">选择 .sql 文件</label>
+            <input type="file" id="upload-sql-input" accept=".sql">
+          </div>
+          <button type="button" id="btn-upload-restore" class="btn btn-danger">上传并恢复</button>
         </div>
       </div>
 
       <div id="restore-modal" class="backup-modal-backdrop" hidden>
-        <div class="backup-modal">
-          <h3>确认恢复</h3>
+        <div class="backup-modal" role="dialog" aria-modal="true" aria-labelledby="restore-modal-title">
+          <div class="section-header">
+            <h3 id="restore-modal-title">确认恢复</h3>
+            <button type="button" class="modal-close" id="restore-modal-close" aria-label="关闭恢复确认弹窗">&times;</button>
+          </div>
           <p>你即将恢复 <code id="restore-modal-filename"></code>。</p>
-          <p style="color: var(--admin-danger, #cf222e); font-weight: 600;">
+          <p class="danger">
             这将覆盖当前所有数据库内容。系统会在恢复前自动创建一份 before-restore 备份。
           </p>
-          <p>请输入 <code>RESTORE</code> 以确认：</p>
-          <input type="text" id="restore-modal-confirm" class="backup-modal-confirm-input" autocomplete="off">
+          <div class="field">
+            <label for="restore-modal-confirm">请输入 <code>RESTORE</code> 以确认</label>
+            <input type="text" id="restore-modal-confirm" class="backup-modal-confirm-input" autocomplete="off">
+          </div>
           <div class="backup-modal-actions">
-            <button type="button" id="restore-modal-cancel" class="admin-btn-secondary">取消</button>
-            <button type="button" id="restore-modal-confirm-btn" class="admin-btn-primary" style="background: var(--admin-danger, #cf222e);" disabled>确认恢复</button>
+            <button type="button" id="restore-modal-cancel" class="btn btn-secondary">取消</button>
+            <button type="button" id="restore-modal-confirm-btn" class="btn btn-danger" disabled>确认恢复</button>
           </div>
         </div>
       </div>
@@ -143,413 +155,520 @@
   </div>
 
   <script>
-    // 当前数据库配置来源（env / file / default）——
-    // 按钮状态要跟着它走，不能在 finally 里无条件点亮。
-    let currentConfigSource = 'default';
+    (function () {
+      'use strict';
 
-    async function loadSettings() {
-      try {
-        const response = await fetch('/api/settings', { credentials: 'include' });
-        if (!response.ok && response.status === 401) {
-          window.location.href = '/login';
+      /** 恢复弹窗相关状态 */
+      const restoreModal = document.getElementById('restore-modal');
+      const restoreFilenameEl = document.getElementById('restore-modal-filename');
+      const restoreConfirmInput = document.getElementById('restore-modal-confirm');
+      const restoreConfirmBtn = document.getElementById('restore-modal-confirm-btn');
+      let pendingRestoreFilename = '';
+      let lastFocusedElement = null;
+
+      /** 转义统一走 SafeHtml（public/js/safe-html.js），避免各页面各抄一份。 */
+      function escapeHtml(text) {
+        return SafeHtml.escapeHtml(text);
+      }
+
+      /** 渲染页面级错误条（.alert 默认隐藏，.alert-error 才显示）。 */
+      function setPageError(message) {
+        const box = document.getElementById('load-error');
+        if (!box) return;
+        if (message) {
+          box.className = 'alert alert-error';
+          box.textContent = message;
+        } else {
+          box.className = 'alert';
+          box.textContent = '';
+        }
+      }
+
+      /** 时间兜底：非法值不再渲染成 "Invalid Date"。 */
+      function formatTime(value) {
+        if (!value) return '-';
+        const date = new Date(value);
+        if (isNaN(date.getTime())) return '-';
+        return date.toLocaleString('zh-CN');
+      }
+
+      function formatSize(bytes) {
+        const size = Number(bytes);
+        if (!isFinite(size) || size < 0) return '-';
+        return (size / 1024).toFixed(1) + ' KB';
+      }
+
+      /** 密码框的显示 / 隐藏切换（双向）。 */
+      function bindPasswordToggles() {
+        document.querySelectorAll('[data-toggle-password]').forEach((button) => {
+          const input = document.getElementById(button.dataset.togglePassword);
+          if (!input) return;
+          button.addEventListener('click', () => {
+            const willShow = input.type === 'password';
+            input.type = willShow ? 'text' : 'password';
+            button.textContent = willShow ? '隐藏' : '显示';
+            button.setAttribute('aria-label', willShow ? '隐藏密码' : '显示密码');
+            button.setAttribute('aria-pressed', willShow ? 'true' : 'false');
+          });
+        });
+      }
+
+      /** 连接配置相关的按钮是否可用（配置没加载成功就不许保存）。 */
+      function setDbButtonsEnabled(enabled) {
+        const testButton = document.getElementById('btn-db-test');
+        const saveButton = document.getElementById('btn-db-save');
+        if (testButton) testButton.disabled = !enabled;
+        if (saveButton) saveButton.disabled = !enabled;
+      }
+
+      /**
+       * 配置来源徽标 —— .env 是数据库连接参数的唯一事实来源（Init 向导生成）。
+       * 界面里保存的就是 .env 本身，因此**不再**有「保存了不生效」的锁；
+       * 但要明确告诉管理员改完后需要重启，否则会以为完全生效了。
+       */
+      function applyConfigSource(source) {
+        const badge = document.getElementById('db-config-source');
+        const note = document.getElementById('db-config-note');
+        const labels = {
+          env: '来自 .env（唯一事实来源）',
+          default: '尚未配置'
+        };
+        const key = source || 'default';
+        if (badge) {
+          badge.className = 'config-source-badge ' + key;
+          badge.textContent = labels[key] || key;
+        }
+
+        const notes = [];
+        if (key === 'env') {
+          notes.push('数据库连接参数保存在服务器的 .env 里（由 Init 向导生成，权限 0600）。'
+            + '在这里保存会改写 .env 中的 DB_* 并当场切换连接池；旧的 .env 会备份成 .env.bak。'
+            + '会话密钥与 session 存储池在启动时绑定，改完请重启一次服务。');
+        } else {
+          notes.push('还没有 .env —— 保存后会生成一份，里面除了数据库参数，'
+            + '还会写入自动生成的会话密钥、定时任务令牌与 INITIALIZED 标志。');
+        }
+        if (note) {
+          note.hidden = false;
+          note.textContent = notes.join(' ');
+        }
+      }
+
+      /** 加载数据库连接配置。失败时禁用测试 / 保存按钮。 */
+      async function loadDbConfig() {
+        try {
+          const config = await AdminCore.api('/api/db-config');
+          const mysql = (config && config.mysql) ? config.mysql : (config || {});
+          document.getElementById('mysql-host').value = mysql.host || '';
+          document.getElementById('mysql-port').value = mysql.port || '3306';
+          document.getElementById('mysql-user').value = mysql.user || '';
+          document.getElementById('mysql-database').value = mysql.database || '';
+          // 密码不回填到输入框 —— 服务端把 ****** 视为「不修改」
+          document.getElementById('mysql-password').value = '';
+          applyConfigSource(config && config.configSource);
+
+          setPageError('');
+          setDbButtonsEnabled(true);
+        } catch (error) {
+          console.error('[dbsettings] 加载数据库配置失败:', error);
+          setDbButtonsEnabled(false);
+          setPageError('数据库连接配置加载失败：' + error.message
+            + '（为避免用空配置覆盖 .env，测试与保存按钮已禁用，请刷新页面重试）');
+        }
+      }
+
+      /** 从表单收集一份数据库配置 */
+      function collectDbConfig() {
+        return {
+          type: 'mysql',
+          mysql: {
+            host: document.getElementById('mysql-host').value.trim(),
+            port: Number(document.getElementById('mysql-port').value.trim()) || 3306,
+            user: document.getElementById('mysql-user').value.trim(),
+            password: document.getElementById('mysql-password').value || '******',
+            database: document.getElementById('mysql-database').value.trim()
+          }
+        };
+      }
+
+      /** 测试连接 */
+      async function testDbConnection() {
+        const config = collectDbConfig();
+        if (!config.mysql.host || !config.mysql.user || !config.mysql.database) {
+          AdminCore.toast('请先填写完整的主机、用户名和数据库名', 'warn');
           return;
         }
-        const settings = await response.json();
-        if (settings.companyName) {
-          document.getElementById('header-logo-text').textContent = ' ' + settings.companyName + ' 管理后台';
+        try {
+          const data = await AdminCore.api('/api/db-test', {
+            method: 'POST',
+            body: config
+          });
+          const version = data && data.version ? ' ' + data.version : '';
+          AdminCore.toast('连接成功' + version + '（数据库 ' + ((data && data.database) || '-') + '）', 'success');
+        } catch (error) {
+          console.error('[dbsettings] 连接测试失败:', error);
+          AdminCore.toast('连接失败: ' + error.message, 'error');
         }
-        // Logo 地址先过白名单再转义 —— 管理员可控的字段不能直接拼进 HTML。
-        const logoUrl = SafeHtml.escapeHtml(SafeHtml.safeImageUrl(settings.logo));
-        if (logoUrl) {
-          document.getElementById('header-logo-icon').outerHTML =
-            '<img src="' + logoUrl + '?t=' + Date.now() + '" alt="Logo" id="header-logo-icon" style="height:40px;width:auto;">';
-        }
-        if (settings.siteTheme) {
-          document.documentElement.setAttribute('data-theme', settings.siteTheme);
-        }
-      } catch (error) {
-        console.error('Error loading settings:', error);
       }
-    }
 
-    async function loadDbConfig() {
-      try {
-        const response = await fetch('/api/db-config', { credentials: 'include' });
-        if (!response.ok && response.status === 401) {
-          window.location.href = '/login';
+      /**
+       * 写入 .env 并保存。
+       * 这是危险操作：会改写服务器上的 .env、备份旧文件、切换数据库连接池，
+       * 并且需要重启服务才能让会话存储池跟上 —— 必须二次确认。
+       */
+      async function saveDbConfig() {
+        const config = collectDbConfig();
+        if (!config.mysql.host || !config.mysql.user || !config.mysql.database) {
+          AdminCore.toast('请先填写完整的主机、用户名和数据库名', 'warn');
           return;
         }
-        const config = await response.json();
-        const mysql = (config && config.mysql) ? config.mysql : (config || {});
-        document.getElementById('mysql-host').value = mysql.host || '';
-        document.getElementById('mysql-port').value = mysql.port || '3306';
-        document.getElementById('mysql-user').value = mysql.user || '';
-        document.getElementById('mysql-database').value = mysql.database || '';
-        // 密码不回填到输入框 —— 服务端把 ****** 视为「不修改」
-        document.getElementById('mysql-password').value = '';
-        applyConfigSource(config && config.configSource);
-      } catch (error) {
-        console.error('Error loading db config:', error);
-      }
-    }
 
-    /**
-     * 配置来源徽标 —— .env 是数据库连接参数的唯一事实来源（Init 向导生成）。
-     * 界面里保存的就是 .env 本身，因此**不再**有「保存了不生效」的锁；
-     * 但要明确告诉管理员改完后需要重启，否则会以为完全生效了。
-     */
-    function applyConfigSource(source) {
-      const badge = document.getElementById('db-config-source');
-      const note = document.getElementById('db-config-note');
-      const saveButton = document.getElementById('btn-db-save');
-      const labels = {
-        env: '来自 .env（唯一事实来源）',
-        default: '尚未配置'
-      };
-      const key = source || 'default';
-      currentConfigSource = key;
-      badge.className = 'config-source-badge ' + key;
-      badge.textContent = labels[key] || key;
+        const confirmed = window.confirm(
+          '确认写入 .env 吗？\n\n'
+          + '· 会改写服务器上的 .env（旧的会备份成 .env.bak）\n'
+          + '· 保存后立刻切换数据库连接池，连接失败会自动回滚原配置\n'
+          + '· 会话密钥与 session 存储池在启动时绑定，改完需要重启一次服务\n\n'
+          + '当前填写：' + config.mysql.user + '@' + config.mysql.host + ':' + config.mysql.port + '/' + config.mysql.database
+        );
+        if (!confirmed) return;
 
-      const notes = [];
-      if (key === 'env') {
-        notes.push('数据库连接参数保存在服务器的 .env 里（由 Init 向导生成，权限 0600）。'
-          + '在这里保存会改写 .env 中的 DB_* 并当场切换连接池；旧的 .env 会备份成 .env.bak。'
-          + '会话密钥与 session 存储池在启动时绑定，改完请重启一次服务。');
-      } else {
-        notes.push('还没有 .env —— 保存后会生成一份，里面除了数据库参数，'
-          + '还会写入自动生成的会话密钥、定时任务令牌与 INITIALIZED 标志。');
-      }
-      note.hidden = false;
-      note.textContent = notes.join(' ');
-      saveButton.disabled = false;
-    }
-
-    /** 从表单收集一份数据库配置 */
-    function collectDbConfig() {
-      return {
-        type: 'mysql',
-        mysql: {
-          host: document.getElementById('mysql-host').value.trim(),
-          port: Number(document.getElementById('mysql-port').value.trim()) || 3306,
-          user: document.getElementById('mysql-user').value.trim(),
-          password: document.getElementById('mysql-password').value || '******',
-          database: document.getElementById('mysql-database').value.trim()
+        try {
+          const data = await AdminCore.api('/api/db-config', {
+            method: 'POST',
+            body: config
+          });
+          AdminCore.toast((data && data.restartRequired)
+            ? '连接配置已写入 .env 并生效（连接池已切换）。请重启一次服务，让会话存储池跟上。'
+            : '连接配置已保存并生效', 'success');
+          document.getElementById('mysql-password').value = '';
+          applyConfigSource(data && data.configSource);
+        } catch (error) {
+          console.error('[dbsettings] 保存连接配置失败:', error);
+          AdminCore.toast('保存失败: ' + error.message, 'error');
         }
-      };
-    }
-
-    async function testDbConnection() {
-      const button = document.getElementById('btn-db-test');
-      button.disabled = true;
-      button.textContent = '测试中...';
-      try {
-        const res = await fetch('/api/db-test', {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(collectDbConfig())
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || res.status);
-        const version = data.version ? ' ' + data.version : '';
-        showMessage('连接成功' + version + '（数据库 ' + (data.database || '-') + '）', 'success');
-      } catch (error) {
-        showMessage('连接失败: ' + error.message, 'error');
-      } finally {
-        button.disabled = false;
-        button.textContent = '测试连接';
       }
-    }
 
-    async function saveDbConfig() {
-      const button = document.getElementById('btn-db-save');
-      button.disabled = true;
-      button.textContent = '保存中...';
-      try {
-        const res = await fetch('/api/db-config', {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(collectDbConfig())
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.message || data.error || res.status);
-        showMessage(data.restartRequired
-          ? '连接配置已写入 .env 并生效（连接池已切换）。请重启一次服务，让会话存储池跟上。'
-          : '连接配置已保存并生效', 'success');
-        document.getElementById('mysql-password').value = '';
-        applyConfigSource(data.configSource);
-      } catch (error) {
-        showMessage('保存失败: ' + error.message, 'error');
-      } finally {
-        // 按钮状态由配置来源决定（.env 现在是可写的，没有锁）
-        applyConfigSource(currentConfigSource);
-        button.textContent = '写入 .env 并保存';
-      }
-    }
-
-    function showSchemaMessage(text, type) {
-      const msg = document.getElementById('schema-message');
-      msg.textContent = text;
-      msg.className = 'alert alert-' + type;
-      msg.style.display = 'block';
-      setTimeout(() => msg.style.display = 'none', 6000);
-    }
-
-    function renderSchemaTables(tables) {
-      const container = document.getElementById('schema-table-container');
-      if (!tables || !tables.length) {
-        container.innerHTML = '';
-        return;
-      }
-      // status 如实反映表的状态：ok / missing / error
-      const labels = { ok: ['ok', '已就绪'], missing: ['missing', '待创建'], error: ['missing', '检查失败'] };
-      const rows = tables.map(t => {
-        const entry = labels[t.status] || labels.ok;
-        return `
+      /** 表结构列表 */
+      function renderSchemaTables(tables) {
+        const container = document.getElementById('schema-table-container');
+        if (!container) return;
+        if (!tables || !tables.length) {
+          container.innerHTML = '';
+          return;
+        }
+        // status 如实反映表的状态：ok / missing / error
+        const labels = { ok: ['ok', '已就绪'], missing: ['missing', '待创建'], error: ['missing', '检查失败'] };
+        const rows = tables.map((t) => {
+          const entry = labels[t.status] || labels.ok;
+          return `
         <tr>
           <td>${escapeHtml(t.table)}</td>
           <td class="num">${Number(t.count || 0)}</td>
           <td><span class="schema-status ${entry[0]}">${entry[1]}</span></td>
         </tr>
       `;
-      }).join('');
-      container.innerHTML = `
+        }).join('');
+        container.innerHTML = `
         <div class="schema-table-wrap">
           <table class="schema-table">
             <thead><tr>
-              <th>数据表</th>
-              <th style="text-align:right;">行数</th>
-              <th>状态</th>
+              <th scope="col">数据表</th>
+              <th scope="col" class="num">行数</th>
+              <th scope="col">状态</th>
             </tr></thead>
             <tbody>${rows}</tbody>
           </table>
         </div>
       `;
-    }
-
-    async function initDatabase() {
-      const button = document.getElementById('btn-db-init');
-      button.disabled = true;
-      button.textContent = '初始化中...';
-      try {
-        const res = await fetch('/api/db-init', {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({})
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || res.status);
-        renderSchemaTables(data.tables);
-        showSchemaMessage(data.message || '数据库初始化完成', 'success');
-      } catch (error) {
-        showSchemaMessage('初始化失败: ' + error.message, 'error');
-      } finally {
-        button.disabled = false;
-        button.textContent = '初始化 / 修复表结构';
       }
-    }
 
-    function showMessage(text, type) {
-      const msg = document.getElementById('message');
-      msg.textContent = text;
-      msg.className = 'alert alert-' + type;
-      msg.style.display = 'block';
-      setTimeout(() => msg.style.display = 'none', 4000);
-    }
+      /** 初始化 / 修复表结构 —— 会执行 DDL，必须二次确认。 */
+      async function initDatabase() {
+        const confirmed = window.confirm(
+          '确认执行建表 / 补列吗？\n\n'
+          + '· 会在目标库执行 CREATE TABLE / ALTER TABLE（DDL）\n'
+          + '· 过程幂等：建表用 IF NOT EXISTS，补列会跳过已存在的列\n'
+          + '· 请确认当前填写的连接指向的是目标数据库'
+        );
+        if (!confirmed) return;
 
-    document.addEventListener('DOMContentLoaded', () => {
-      loadSettings();
-      loadDbConfig();
-      document.getElementById('btn-db-test').addEventListener('click', testDbConnection);
-      document.getElementById('btn-db-save').addEventListener('click', saveDbConfig);
-      document.getElementById('btn-db-init').addEventListener('click', initDatabase);
-    });
-  </script>
-  <script>
-    // Tab switching
-    document.querySelectorAll('.settings-tab').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const target = btn.dataset.tab;
-        document.querySelectorAll('.settings-tab').forEach(b => b.classList.toggle('active', b === btn));
-        document.querySelectorAll('.settings-panel').forEach(p => {
-          p.hidden = (p.id !== `panel-${target}`);
-        });
-      });
-    });
-  </script>
-  <script>
-    const $alert = document.getElementById('backup-alert');
-    function showAlert(msg, kind) {
-      $alert.className = 'backup-alert backup-alert-' + kind;
-      $alert.textContent = msg;
-      setTimeout(() => { $alert.textContent = ''; $alert.className = ''; }, 5000);
-    }
+        try {
+          const data = await AdminCore.api('/api/db-init', {
+            method: 'POST',
+            body: {}
+          });
+          renderSchemaTables(data && data.tables);
+          AdminCore.toast((data && data.message) || '数据库初始化完成', 'success');
+        } catch (error) {
+          console.error('[dbsettings] 初始化表结构失败:', error);
+          AdminCore.toast('初始化失败: ' + error.message, 'error');
+        }
+      }
 
-    async function loadBackupList() {
-      const container = document.getElementById('backup-list-container');
-      container.innerHTML = '<div class="backup-empty">加载中...</div>';
-      try {
-        const res = await fetch('/api/admin/backup/list', { credentials: 'include' });
-        if (!res.ok) throw new Error('List failed: ' + res.status);
-        const data = await res.json();
-        if (data.backups.length === 0) {
-          container.innerHTML = '<div class="backup-empty">暂无备份</div>';
+      /** 备份列表 */
+      async function loadBackupList() {
+        const container = document.getElementById('backup-list-container');
+        if (!container) return;
+        container.innerHTML = '<div class="backup-empty">加载中...</div>';
+        try {
+          const data = await AdminCore.api('/api/admin/backup/list');
+          const backups = (data && data.backups) || [];
+          if (backups.length === 0) {
+            container.innerHTML = '<div class="backup-empty">暂无备份</div>';
+            return;
+          }
+          container.innerHTML = `
+            <table class="backup-table">
+              <thead>
+                <tr>
+                  <th scope="col">文件名</th>
+                  <th scope="col">大小</th>
+                  <th scope="col">创建时间</th>
+                  <th scope="col">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${backups.map((b) => `
+                  <tr>
+                    <td><code class="mono">${escapeHtml(b.filename)}</code></td>
+                    <td>${escapeHtml(formatSize(b.size))}</td>
+                    <td>${escapeHtml(formatTime(b.createdAt))}</td>
+                    <td class="backup-row-actions">
+                      <button type="button" data-action="download" data-filename="${escapeHtml(b.filename)}">下载</button>
+                      <button type="button" data-action="restore" data-filename="${escapeHtml(b.filename)}">恢复</button>
+                      ${b.kind === 'manual' ? `<button type="button" class="danger" data-action="delete" data-filename="${escapeHtml(b.filename)}">删除</button>` : ''}
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          `;
+        } catch (error) {
+          console.error('[dbsettings] 备份列表加载失败:', error);
+          container.innerHTML = '<div class="backup-empty">加载失败: ' + escapeHtml(error.message) + '</div>';
+        }
+      }
+
+      function downloadBackup(filename) {
+        window.location.href = '/api/admin/backup/download/' + encodeURIComponent(filename);
+      }
+
+      async function deleteBackup(filename, button) {
+        if (!window.confirm('确认删除备份 ' + filename + ' ？')) return;
+        await AdminCore.withBusy(button, async () => {
+          try {
+            await AdminCore.api('/api/admin/backup/' + encodeURIComponent(filename), { method: 'DELETE' });
+            AdminCore.toast('已删除', 'success');
+            loadBackupList();
+          } catch (error) {
+            console.error('[dbsettings] 删除备份失败:', error);
+            AdminCore.toast('删除失败: ' + error.message, 'error');
+          }
+        }, '删除中...');
+      }
+
+      /** 恢复确认弹窗 */
+      function showRestoreModal(filename) {
+        pendingRestoreFilename = filename;
+        lastFocusedElement = document.activeElement;
+        if (restoreFilenameEl) restoreFilenameEl.textContent = filename;
+        if (restoreConfirmInput) restoreConfirmInput.value = '';
+        if (restoreConfirmBtn) restoreConfirmBtn.disabled = true;
+        if (restoreModal) restoreModal.hidden = false;
+        if (restoreConfirmInput) restoreConfirmInput.focus();
+      }
+
+      function closeRestoreModal() {
+        if (restoreModal) restoreModal.hidden = true;
+        pendingRestoreFilename = '';
+        if (lastFocusedElement && typeof lastFocusedElement.focus === 'function') {
+          lastFocusedElement.focus();
+        }
+      }
+
+      async function confirmRestore(button) {
+        if (restoreConfirmInput.value.trim() !== 'RESTORE') return;
+        await AdminCore.withBusy(button, async () => {
+          try {
+            const data = await AdminCore.api('/api/admin/backup/restore', {
+              method: 'POST',
+              body: { filename: pendingRestoreFilename }
+            });
+            AdminCore.toast('恢复完成。before-restore 备份: ' + (data && data.beforeRestoreBackup), 'success');
+            closeRestoreModal();
+            loadBackupList();
+          } catch (error) {
+            console.error('[dbsettings] 恢复失败:', error);
+            AdminCore.toast('恢复失败: ' + error.message + ' (before-restore 备份保留供手动回滚)', 'error');
+          }
+        }, '恢复中...');
+      }
+
+      /** 上传 .sql 并进入恢复确认 */
+      async function uploadAndRestore(button) {
+        const fileInput = document.getElementById('upload-sql-input');
+        if (!fileInput.files || fileInput.files.length === 0) {
+          AdminCore.toast('请先选择 .sql 文件', 'warn');
           return;
         }
-        container.innerHTML = `
-          <table class="backup-table">
-            <thead>
-              <tr><th>文件名</th><th>大小</th><th>创建时间</th><th>操作</th></tr>
-            </thead>
-            <tbody>
-              ${data.backups.map(b => `
-                <tr>
-                  <td><code>${escapeHtml(b.filename)}</code></td>
-                  <td>${(b.size / 1024).toFixed(1)} KB</td>
-                  <td>${new Date(b.createdAt).toLocaleString('zh-CN')}</td>
-                  <td class="backup-row-actions">
-                    <button onclick="downloadBackup('${escapeHtml(b.filename)}')">下载</button>
-                    <button onclick="showRestoreModal('${escapeHtml(b.filename)}')">恢复</button>
-                    ${b.kind === 'manual' ? `<button class="danger" onclick="deleteBackup('${escapeHtml(b.filename)}')">删除</button>` : ''}
-                  </td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        `;
-      } catch (e) {
-        container.innerHTML = '<div class="backup-empty">加载失败: ' + escapeHtml(e.message) + '</div>';
+        const file = fileInput.files[0];
+        if (file.size > 100 * 1024 * 1024) {
+          AdminCore.toast('文件超过 100 MB 限制', 'error');
+          return;
+        }
+        if (!window.confirm('即将上传 ' + file.name + ' (' + (file.size / 1024).toFixed(1) + ' KB) 并覆盖生产数据库。确认继续？')) {
+          return;
+        }
+
+        await AdminCore.withBusy(button, async () => {
+          try {
+            const formData = new FormData();
+            formData.append('sqlFile', file);
+            const data = await AdminCore.api('/api/admin/backup/upload', {
+              method: 'POST',
+              body: formData
+            });
+            showRestoreModal(data && data.filename);
+          } catch (error) {
+            console.error('[dbsettings] 上传备份失败:', error);
+            AdminCore.toast('上传失败: ' + error.message, 'error');
+          }
+        }, '上传中...');
       }
-    }
 
-    function downloadBackup(filename) {
-      window.location.href = '/api/admin/backup/download/' + encodeURIComponent(filename);
-    }
+      /** 立即备份 */
+      async function createBackup(button) {
+        await AdminCore.withBusy(button, async () => {
+          try {
+            const data = await AdminCore.api('/api/admin/backup/create', { method: 'POST' });
+            AdminCore.toast('备份完成: ' + (data && data.filename), 'success');
+            loadBackupList();
+          } catch (error) {
+            console.error('[dbsettings] 创建备份失败:', error);
+            AdminCore.toast('备份失败: ' + error.message, 'error');
+          }
+        }, '备份中...');
+      }
 
-    async function deleteBackup(filename) {
-      if (!confirm('确认删除 ' + filename + ' ？')) return;
-      try {
-        const res = await fetch('/api/admin/backup/' + encodeURIComponent(filename), {
-          method: 'DELETE', credentials: 'include'
+      /** 页签切换（带完整 ARIA 语义） */
+      function activateTab(tab) {
+        document.querySelectorAll('.settings-tab').forEach((button) => {
+          const selected = button === tab;
+          button.classList.toggle('active', selected);
+          button.setAttribute('aria-selected', selected ? 'true' : 'false');
+          button.tabIndex = selected ? 0 : -1;
         });
-        if (!res.ok) throw new Error((await res.json()).error || res.status);
-        showAlert('已删除', 'success');
+        document.querySelectorAll('.settings-panel').forEach((panel) => {
+          panel.hidden = panel.id !== 'panel-' + tab.dataset.tab;
+        });
+      }
+
+      function initTabs() {
+        const tabs = Array.from(document.querySelectorAll('.settings-tab'));
+        tabs.forEach((tab, index) => {
+          tab.addEventListener('click', () => activateTab(tab));
+          tab.addEventListener('keydown', (event) => {
+            if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+            event.preventDefault();
+            const nextIndex = event.key === 'ArrowRight'
+              ? (index + 1) % tabs.length
+              : (index - 1 + tabs.length) % tabs.length;
+            tabs[nextIndex].focus();
+            activateTab(tabs[nextIndex]);
+          });
+        });
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        bindPasswordToggles();
+        initTabs();
+        loadDbConfig();
         loadBackupList();
-      } catch (e) {
-        showAlert('删除失败: ' + e.message, 'error');
-      }
-    }
 
-    // Restore modal (Task 6)
-    const $restoreModal = document.getElementById('restore-modal');
-    const $restoreFilename = document.getElementById('restore-modal-filename');
-    const $restoreConfirmInput = document.getElementById('restore-modal-confirm');
-    const $restoreConfirmBtn = document.getElementById('restore-modal-confirm-btn');
-    let pendingRestoreFilename = '';
+        const testButton = document.getElementById('btn-db-test');
+        if (testButton) {
+          testButton.addEventListener('click', () => {
+            AdminCore.withBusy(testButton, () => testDbConnection(), '测试中...');
+          });
+        }
 
-    function showRestoreModal(filename) {
-      pendingRestoreFilename = filename;
-      $restoreFilename.textContent = filename;
-      $restoreConfirmInput.value = '';
-      $restoreConfirmBtn.disabled = true;
-      $restoreModal.hidden = false;
-      $restoreConfirmInput.focus();
-    }
+        const saveButton = document.getElementById('btn-db-save');
+        if (saveButton) {
+          saveButton.addEventListener('click', () => {
+            AdminCore.withBusy(saveButton, () => saveDbConfig(), '保存中...');
+          });
+        }
 
-    document.getElementById('restore-modal-cancel').addEventListener('click', () => {
-      $restoreModal.hidden = true;
-      pendingRestoreFilename = '';
-    });
+        const initButton = document.getElementById('btn-db-init');
+        if (initButton) {
+          initButton.addEventListener('click', () => {
+            AdminCore.withBusy(initButton, () => initDatabase(), '初始化中...');
+          });
+        }
 
-    $restoreConfirmInput.addEventListener('input', () => {
-      $restoreConfirmBtn.disabled = ($restoreConfirmInput.value.trim() !== 'RESTORE');
-    });
+        const createButton = document.getElementById('btn-create-backup');
+        if (createButton) {
+          createButton.addEventListener('click', () => createBackup(createButton));
+        }
 
-    $restoreConfirmBtn.addEventListener('click', async () => {
-      if ($restoreConfirmInput.value.trim() !== 'RESTORE') return;
-      $restoreConfirmBtn.disabled = true;
-      $restoreConfirmBtn.textContent = '恢复中...';
-      try {
-        const res = await fetch('/api/admin/backup/restore', {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ filename: pendingRestoreFilename })
+        const uploadButton = document.getElementById('btn-upload-restore');
+        if (uploadButton) {
+          uploadButton.addEventListener('click', () => uploadAndRestore(uploadButton));
+        }
+
+        // 备份列表：data-* + 事件委托
+        // （文件名含单引号时拼进 onclick 会被浏览器解码回引号，破坏 JS 字符串）
+        const listContainer = document.getElementById('backup-list-container');
+        if (listContainer) {
+          listContainer.addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-action]');
+            if (!button) return;
+            const filename = button.dataset.filename;
+            if (!filename) return;
+            const action = button.dataset.action;
+            if (action === 'download') {
+              downloadBackup(filename);
+            } else if (action === 'restore') {
+              showRestoreModal(filename);
+            } else if (action === 'delete') {
+              deleteBackup(filename, button);
+            }
+          });
+        }
+
+        // 恢复弹窗：取消 / 关闭按钮 / 遮罩点击 / Esc 都能关掉
+        const cancelButton = document.getElementById('restore-modal-cancel');
+        if (cancelButton) cancelButton.addEventListener('click', closeRestoreModal);
+
+        const closeButton = document.getElementById('restore-modal-close');
+        if (closeButton) closeButton.addEventListener('click', closeRestoreModal);
+
+        if (restoreModal) {
+          restoreModal.addEventListener('click', (event) => {
+            if (event.target === restoreModal) closeRestoreModal();
+          });
+        }
+
+        document.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape' && restoreModal && !restoreModal.hidden) {
+            closeRestoreModal();
+          }
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || res.status);
-        showAlert('恢复完成。before-restore 备份: ' + data.beforeRestoreBackup, 'success');
-        $restoreModal.hidden = true;
-        loadBackupList();
-      } catch (e) {
-        showAlert('恢复失败: ' + e.message + ' (before-restore 备份保留供手动回滚)', 'error');
-      } finally {
-        $restoreConfirmBtn.textContent = '确认恢复';
-      }
-    });
 
-    // Upload + restore
-    document.getElementById('btn-upload-restore').addEventListener('click', async () => {
-      const fileInput = document.getElementById('upload-sql-input');
-      if (!fileInput.files || fileInput.files.length === 0) {
-        showAlert('请先选择 .sql 文件', 'error');
-        return;
-      }
-      const file = fileInput.files[0];
-      if (file.size > 100 * 1024 * 1024) {
-        showAlert('文件超过 100 MB 限制', 'error');
-        return;
-      }
-      if (!confirm(`即将上传 ${file.name} (${(file.size/1024).toFixed(1)} KB) 并覆盖生产数据库。确认继续？`)) return;
-      const btn = document.getElementById('btn-upload-restore');
-      btn.disabled = true; btn.textContent = '上传中...';
-      try {
-        const fd = new FormData();
-        fd.append('sqlFile', file);
-        const upRes = await fetch('/api/admin/backup/upload', {
-          method: 'POST', credentials: 'include', body: fd
-        });
-        const upData = await upRes.json();
-        if (!upRes.ok) throw new Error(upData.error || upRes.status);
-        showRestoreModal(upData.filename);
-        btn.textContent = '上传并恢复';
-      } catch (e) {
-        showAlert('上传失败: ' + e.message, 'error');
-        btn.disabled = false; btn.textContent = '上传并恢复';
-      }
-    });
+        if (restoreConfirmInput) {
+          restoreConfirmInput.addEventListener('input', () => {
+            restoreConfirmBtn.disabled = restoreConfirmInput.value.trim() !== 'RESTORE';
+          });
+        }
 
-    document.getElementById('btn-create-backup').addEventListener('click', async () => {
-      const btn = document.getElementById('btn-create-backup');
-      btn.disabled = true; btn.textContent = '备份中...';
-      try {
-        const res = await fetch('/api/admin/backup/create', {
-          method: 'POST', credentials: 'include'
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || res.status);
-        showAlert('备份完成: ' + data.filename, 'success');
-        loadBackupList();
-      } catch (e) {
-        showAlert('备份失败: ' + e.message, 'error');
-      } finally {
-        btn.disabled = false; btn.textContent = '立即备份';
-      }
-    });
-
-    /** 转义统一走 SafeHtml（public/js/safe-html.js），避免各页面各抄一份。 */
-    function escapeHtml(s) {
-      return SafeHtml.escapeHtml(s);
-    }
-
-    // Initial load
-    loadBackupList();
+        if (restoreConfirmBtn) {
+          restoreConfirmBtn.addEventListener('click', () => confirmRestore(restoreConfirmBtn));
+        }
+      });
+    })();
   </script>
-  <script src="/js/admin-theme.js" defer></script>
-  <script src="/js/lucide-icons.js"></script>
-  <script src="/js/admin-sidebar.js?v=20260622-2300" defer></script>
+  <script src="/js/admin-theme.js?v=20261222c" defer></script>
+  <script src="/js/lucide-icons.js?v=20261222c"></script>
+  <script src="/js/admin-sidebar.js?v=20261222c" defer></script>
 </body>
 </html>

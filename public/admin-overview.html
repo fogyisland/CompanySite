@@ -7,216 +7,257 @@
   <link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/themes/theme-variables.css">
-  <link rel="stylesheet" href="/css/pages/admin.css?v=20260623-1503">
-  <link rel="stylesheet" href="/css/admin-theme.css?v=20260623-1503">
-  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20260622-1700">
+  <link rel="stylesheet" href="/css/pages/admin.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-theme.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20261222b">
   <!-- 安全渲染工具：转义 / 地址白名单的唯一事实来源（public/js/safe-html.js） -->
-  <script src="/js/safe-html.js?v=1"></script>
+  <script src="/js/safe-html.js?v=20261222c"></script>
+  <script src="/js/toast.js?v=20261222c"></script>
+  <script src="/js/admin-core.js?v=20261222c"></script>
 </head>
 <body>
   <div class="admin-layout">
     <main class="admin-main">
-    <h1 style="font-size: 24px; margin-bottom: 30px;">系统概览</h1>
-
-    <div class="stats-grid">
-      <div class="stat-card highlight">
-        <div class="icon">👥</div>
-        <div class="number" id="total-users">0</div>
-        <div class="label">总注册用户</div>
-      </div>
-      <div class="stat-card">
-        <div class="icon">📅</div>
-        <div class="number" id="daily-users">0</div>
-        <div class="label">今日注册</div>
-      </div>
-      <div class="stat-card">
-        <div class="icon">🔐</div>
-        <div class="number" id="daily-logins">0</div>
-        <div class="label">今日登录</div>
-      </div>
-      <div class="stat-card">
-        <div class="icon">⚙️</div>
-        <div class="number" id="daily-operations">0</div>
-        <div class="label">今日操作</div>
-      </div>
-    </div>
-
-    <div class="stats-grid" style="grid-template-columns: repeat(2, 1fr);">
-      <div class="stat-card">
-        <div class="icon">📲</div>
-        <div class="number" id="total-installations">0</div>
-        <div class="label">总安装数</div>
-      </div>
-      <div class="stat-card">
-        <div class="icon">✅</div>
-        <div class="number" id="total-activations">0</div>
-        <div class="label">总激活数</div>
-      </div>
-    </div>
-
-    <div class="stats-grid">
-      <div class="stat-card">
-        <div class="icon">📦</div>
-        <div class="number" id="telemetry-total-software">0</div>
-        <div class="label">总软件数</div>
-      </div>
-      <div class="stat-card">
-        <div class="icon">💻</div>
-        <div class="number" id="telemetry-total-clients">0</div>
-        <div class="label">总客户端</div>
-      </div>
-      <div class="stat-card">
-        <div class="icon">🌐</div>
-        <div class="number" id="telemetry-total-ips">0</div>
-        <div class="label">总 IP 数</div>
-      </div>
-      <div class="stat-card">
-        <div class="icon">📊</div>
-        <div class="number" id="telemetry-total-records">0</div>
-        <div class="label">遥测总量</div>
-      </div>
-      <div class="stat-card highlight">
-        <div class="icon">📈</div>
-        <div class="number" id="telemetry-today-records">0</div>
-        <div class="label">当日遥测</div>
-      </div>
-    </div>
-
-    <div class="overview-grid">
-      <div class="overview-section">
-        <div class="section-header">
-          <h3>最近订单</h3>
-          <a href="/admin-orders" class="section-link">查看全部</a>
+      <div class="page-header">
+        <div>
+          <h1>系统概览</h1>
+          <p class="page-desc">用户、订单、安装、激活与遥测数据的实时汇总</p>
         </div>
-        <div class="item-list" id="recent-orders">
-          <div class="empty-state">加载中...</div>
+        <div class="admin-actions">
+          <button type="button" class="btn btn-secondary" id="btn-refresh-overview">刷新数据</button>
         </div>
       </div>
 
-      <div class="overview-section">
-        <div class="section-header">
-          <h3>最近注册</h3>
-          <a href="/admin-installations" class="section-link">查看全部</a>
+      <!-- 加载失败时的错误条：.alert 默认 display:none，.alert-error 才显示 -->
+      <div class="alert" id="overview-error" role="alert" aria-live="polite"></div>
+
+      <div class="stats-grid">
+        <div class="stat-card highlight">
+          <span class="icon" data-icon="contact" aria-hidden="true"></span>
+          <div class="number" id="total-users">-</div>
+          <div class="label">总注册用户</div>
         </div>
-        <div class="item-list" id="recent-installations">
-          <div class="empty-state">加载中...</div>
+        <div class="stat-card">
+          <span class="icon" data-icon="contact" aria-hidden="true"></span>
+          <div class="number" id="today-users">-</div>
+          <div class="label">今日注册</div>
+        </div>
+        <div class="stat-card">
+          <span class="icon" data-icon="shield-check" aria-hidden="true"></span>
+          <div class="number" id="today-logins">-</div>
+          <div class="label">今日登录</div>
+        </div>
+        <div class="stat-card">
+          <span class="icon" data-icon="receipt" aria-hidden="true"></span>
+          <div class="number" id="today-orders">-</div>
+          <div class="label">今日订单</div>
         </div>
       </div>
 
-      <div class="overview-section">
-        <div class="section-header">
-          <h3>最近激活</h3>
-          <a href="/admin-activations" class="section-link">查看全部</a>
+      <div class="stats-grid">
+        <div class="stat-card">
+          <span class="icon" data-icon="package" aria-hidden="true"></span>
+          <div class="number" id="total-products">-</div>
+          <div class="label">总软件数</div>
         </div>
-        <div class="item-list" id="recent-activations">
-          <div class="empty-state">加载中...</div>
+        <div class="stat-card">
+          <span class="icon" data-icon="download" aria-hidden="true"></span>
+          <div class="number" id="total-installations">-</div>
+          <div class="label">总安装数</div>
+        </div>
+        <div class="stat-card">
+          <span class="icon" data-icon="key" aria-hidden="true"></span>
+          <div class="number" id="total-activations">-</div>
+          <div class="label">总激活数</div>
+        </div>
+        <div class="stat-card">
+          <span class="icon" data-icon="receipt" aria-hidden="true"></span>
+          <div class="number" id="total-orders">-</div>
+          <div class="label">总订单数</div>
         </div>
       </div>
-    </div>
-  </main></div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <span class="icon" data-icon="monitor" aria-hidden="true"></span>
+          <div class="number" id="telemetry-total-clients">-</div>
+          <div class="label">总客户端</div>
+        </div>
+        <div class="stat-card">
+          <span class="icon" data-icon="search" aria-hidden="true"></span>
+          <div class="number" id="telemetry-total-ips">-</div>
+          <div class="label">总 IP 数</div>
+        </div>
+        <div class="stat-card">
+          <span class="icon" data-icon="bar-chart-3" aria-hidden="true"></span>
+          <div class="number" id="telemetry-total-records">-</div>
+          <div class="label">遥测总量</div>
+        </div>
+        <div class="stat-card highlight">
+          <span class="icon" data-icon="layout-dashboard" aria-hidden="true"></span>
+          <div class="number" id="telemetry-today-records">-</div>
+          <div class="label">当日遥测</div>
+        </div>
+      </div>
+
+      <div class="overview-grid">
+        <div class="overview-section">
+          <div class="section-header">
+            <h3>最近订单</h3>
+            <a href="/admin/orders" class="section-link">查看全部</a>
+          </div>
+          <div class="item-list" id="recent-orders">
+            <div class="loading-state">加载中...</div>
+          </div>
+        </div>
+
+        <div class="overview-section">
+          <div class="section-header">
+            <h3>最近注册</h3>
+            <a href="/admin/installations" class="section-link">查看全部</a>
+          </div>
+          <div class="item-list" id="recent-installations">
+            <div class="loading-state">加载中...</div>
+          </div>
+        </div>
+
+        <div class="overview-section">
+          <div class="section-header">
+            <h3>最近激活</h3>
+            <a href="/admin/activations" class="section-link">查看全部</a>
+          </div>
+          <div class="item-list" id="recent-activations">
+            <div class="loading-state">加载中...</div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
 
   <script>
-    /**
-     * HTML 转义 —— 统一走 SafeHtml（public/js/safe-html.js），那里是唯一事实来源。
-     *
-     * 原实现（div.textContent → innerHTML）只转义 & < >、**不转义引号**，
-     * 放在属性上下文里形同虚设；`if (!text) return ''` 还会把数字 0 变成空串。
-     */
-    function escapeHtml(text) {
-      return SafeHtml.escapeHtml(text);
-    }
+    (function () {
+      'use strict';
 
-    // 加载设置
-    async function loadSettings() {
-      try {
-        const response = await fetch('/api/settings', { credentials: 'include' });
-        if (!response.ok) {
-          if (response.status === 401) {
-            window.location.href = '/login';
-            return;
-          }
-          throw new Error('请求失败: ' + response.status);
-        }
-        const settings = await response.json();
+      /** 统计值缺失时的占位符：区分「真的是 0」与「接口挂了」。 */
+      const EMPTY = '-';
 
-        if (settings.companyName) {
-          document.getElementById('header-logo-text').textContent = ' ' + settings.companyName + ' 管理后台';
-          document.title = settings.companyName + ' - 系统概览';
-        }
+      /** 主统计（来自 /api/logs/stats） */
+      const MAIN_STAT_IDS = [
+        'total-users', 'today-users', 'today-logins', 'today-orders',
+        'total-products', 'total-installations', 'total-activations', 'total-orders'
+      ];
+      /** 遥测统计（来自 /api/telemetry/stats） */
+      const TELEMETRY_STAT_IDS = [
+        'telemetry-total-clients', 'telemetry-total-ips',
+        'telemetry-total-records', 'telemetry-today-records'
+      ];
 
-        // Logo 地址先过白名单再转义 —— 管理员可控的字段不能直接拼进 HTML。
-        const logoUrl = SafeHtml.escapeHtml(SafeHtml.safeImageUrl(settings.logo));
-        if (logoUrl) {
-          document.getElementById('header-logo-icon').outerHTML =
-            '<img src="' + logoUrl + '?t=' + Date.now() + '" alt="Logo" id="header-logo-icon" style="height:40px;width:auto;">';
-        }
+      /** 本轮加载收集到的错误信息，最终汇总显示在页头下方的错误条里。 */
+      let loadErrors = [];
 
-        // 应用主题
-        if (settings.siteTheme) {
-          document.documentElement.setAttribute('data-theme', settings.siteTheme);
-        }
-      } catch (error) {
-        console.error('Error loading settings:', error);
+      /**
+       * HTML 转义 —— 统一走 SafeHtml（public/js/safe-html.js），那里是唯一事实来源。
+       */
+      function escapeHtml(text) {
+        return SafeHtml.escapeHtml(text);
       }
-    }
 
-    // 加载统计数据
-    async function loadStats() {
-      try {
-        const response = await fetch('/api/logs/stats', { credentials: 'include' });
-        if (!response.ok) {
-          if (response.status === 401) {
-            window.location.href = '/login';
-            return;
-          }
-          throw new Error('请求失败: ' + response.status);
+      function setText(id, value) {
+        const el = document.getElementById(id);
+        if (el) el.textContent = value;
+      }
+
+      /** 把一组统计卡置为「不可用」状态（而不是伪装成 0）。 */
+      function markStatsUnavailable(ids) {
+        ids.forEach((id) => setText(id, EMPTY));
+      }
+
+      /** 日期兜底：非法值不再渲染成 "Invalid Date"。 */
+      function formatDate(value) {
+        if (!value) return EMPTY;
+        const date = new Date(value);
+        if (isNaN(date.getTime())) return EMPTY;
+        return date.toLocaleDateString('zh-CN');
+      }
+
+      /** 渲染错误条（.alert 默认隐藏，.alert-error 才显示）。 */
+      function renderErrors() {
+        const box = document.getElementById('overview-error');
+        if (!box) return;
+        if (loadErrors.length) {
+          box.className = 'alert alert-error';
+          box.textContent = loadErrors.join('；');
+        } else {
+          box.className = 'alert';
+          box.textContent = '';
         }
-        const stats = await response.json();
+      }
 
-        document.getElementById('total-users').textContent = stats.totalUsers || 0;
-        document.getElementById('daily-users').textContent = stats.dailyUsers || 0;
-        document.getElementById('daily-logins').textContent = stats.dailyLogins || 0;
-        document.getElementById('daily-operations').textContent = stats.dailyOperations || 0;
-        document.getElementById('total-installations').textContent = stats.totalInstallations || 0;
-        document.getElementById('total-activations').textContent = stats.totalActivations || 0;
+      /** 统计卡图标：用 Lucide SVG 取代 Emoji，图标本身对读屏隐藏。 */
+      function renderStatIcons() {
+        if (!window.LucideIcons) return;
+        document.querySelectorAll('[data-icon]').forEach((el) => {
+          const name = el.getAttribute('data-icon');
+          const svg = window.LucideIcons.icon(name);
+          if (!svg) return;
+          el.innerHTML = svg.replace('width="24" height="24"', 'width="20" height="20"');
+        });
+      }
 
-        // Telemetry stats（独立端点，独立 try/catch，遥测故障不影响主统计）
+      /**
+       * 加载系统统计。
+       *
+       * 字段名必须与 GET /api/logs/stats 的返回一致
+       * （totalUsers / totalOrders / totalProducts / totalActivations /
+       *   todayUsers / todayOrders / todayLogins）——
+       * 以前读的是 dailyUsers / dailyLogins / dailyOperations / totalInstallations，
+       * 这些字段根本不存在，于是 `|| 0` 永远得到 0，卡片看上去有数据其实一直是空的。
+       */
+      async function loadStats() {
         try {
-          const tRes = await fetch('/api/telemetry/stats', { credentials: 'include' });
-          if (!tRes.ok) throw new Error('请求失败: ' + tRes.status);
-          const tStats = await tRes.json();
-          document.getElementById('telemetry-total-software').textContent = tStats.totalSoftware || 0;
-          document.getElementById('telemetry-total-clients').textContent  = tStats.totalClients  || 0;
-          document.getElementById('telemetry-total-ips').textContent      = tStats.totalIps      || 0;
-          document.getElementById('telemetry-total-records').textContent  = tStats.total         || 0;
-          document.getElementById('telemetry-today-records').textContent  = tStats.todayRecords  || 0;
-        } catch (tErr) {
-          console.error('Error loading telemetry stats:', tErr);
+          const stats = await AdminCore.api('/api/logs/stats');
+          setText('total-users', stats.totalUsers || 0);
+          setText('today-users', stats.todayUsers || 0);
+          setText('today-logins', stats.todayLogins || 0);
+          setText('today-orders', stats.todayOrders || 0);
+          setText('total-products', stats.totalProducts || 0);
+          setText('total-activations', stats.totalActivations || 0);
+          setText('total-orders', stats.totalOrders || 0);
+        } catch (error) {
+          console.error('[overview] 系统统计加载失败:', error);
+          markStatsUnavailable(MAIN_STAT_IDS);
+          loadErrors.push('系统统计加载失败：' + error.message);
         }
-      } catch (error) {
-        console.error('Error loading stats:', error);
+
+        try {
+          const telemetry = await AdminCore.api('/api/telemetry/stats');
+          setText('telemetry-total-clients', telemetry.totalClients || 0);
+          setText('telemetry-total-ips', telemetry.totalIps || 0);
+          setText('telemetry-total-records', telemetry.total || 0);
+          setText('telemetry-today-records', telemetry.todayRecords || 0);
+        } catch (error) {
+          console.error('[overview] 遥测统计加载失败:', error);
+          markStatsUnavailable(TELEMETRY_STAT_IDS);
+          loadErrors.push('遥测统计加载失败：' + error.message);
+        }
+
+        renderErrors();
       }
-    }
 
-    // 加载最近订单
-    async function loadRecentOrders() {
-      try {
-        const response = await fetch('/api/orders/all', { credentials: 'include' });
-        const orders = await response.json();
-
+      /** 最近订单 */
+      async function loadRecentOrders() {
         const container = document.getElementById('recent-orders');
-
-        if (!orders || orders.length === 0) {
-          container.innerHTML = '<div class="empty-state">暂无订单</div>';
-          return;
-        }
-
-        // 取最新5条
-        const recent = orders.slice(0, 5);
-        container.innerHTML = recent.map(order => {
-          const statusClass = order.status === 'paid' ? 'paid' : order.status === 'pending' ? 'pending' : order.status === 'failed' || order.status === 'expired' ? 'failed' : 'pending';
-          const statusText = order.status === 'paid' ? '已支付' : order.status === 'pending' ? '待支付' : order.status === 'expired' ? '已过期' : '未支付';
-          return `
+        try {
+          const orders = await AdminCore.api('/api/orders/all');
+          if (!Array.isArray(orders) || orders.length === 0) {
+            container.innerHTML = '<div class="empty-state">暂无订单</div>';
+            return;
+          }
+          container.innerHTML = orders.slice(0, 5).map((order) => {
+            const status = order.status || '';
+            const statusClass = status === 'paid' ? 'paid' : status === 'failed' || status === 'expired' ? 'failed' : 'pending';
+            const statusText = status === 'paid' ? '已支付' : status === 'pending' ? '待支付' : status === 'expired' ? '已过期' : '未支付';
+            return `
             <div class="item">
               <div class="item-header">
                 <span class="item-title">${escapeHtml(order.userName || '游客')}</span>
@@ -225,34 +266,33 @@
               <div class="item-meta">订单号: ${escapeHtml(String(order.id))}</div>
               <div class="item-footer">
                 <span>¥${escapeHtml(String(order.totalAmount || 0))}</span>
-                <span>${escapeHtml(new Date(order.createdAt || order.created_at).toLocaleDateString())}</span>
+                <span>${escapeHtml(formatDate(order.createdAt || order.created_at))}</span>
               </div>
             </div>
           `;
-        }).join('');
-      } catch (error) {
-        console.error('Error loading recent orders:', error);
-        document.getElementById('recent-orders').innerHTML = '<div class="empty-state">加载失败</div>';
-      }
-    }
-
-    // 加载最近注册
-    async function loadRecentInstallations() {
-      try {
-        const response = await fetch('/api/installs', { credentials: 'include' });
-        const installations = await response.json();
-
-        const container = document.getElementById('recent-installations');
-
-        if (!installations || installations.length === 0) {
-          container.innerHTML = '<div class="empty-state">暂无注册</div>';
-          return;
+          }).join('');
+        } catch (error) {
+          console.error('[overview] 最近订单加载失败:', error);
+          container.innerHTML = `<div class="empty-state error">加载失败：${escapeHtml(error.message)}</div>`;
         }
+      }
 
-        // 取最新5条
-        const recent = installations.slice(0, 5);
-        container.innerHTML = recent.map(inst => {
-          return `
+      /**
+       * 最近注册 + 总安装数。
+       * /api/installs 返回全部安装记录，数组长度即总安装数（统计接口本身不提供该值）。
+       */
+      async function loadRecentInstallations() {
+        const container = document.getElementById('recent-installations');
+        try {
+          const installations = await AdminCore.api('/api/installs');
+          const list = Array.isArray(installations) ? installations : [];
+          setText('total-installations', list.length);
+
+          if (list.length === 0) {
+            container.innerHTML = '<div class="empty-state">暂无注册</div>';
+            return;
+          }
+          container.innerHTML = list.slice(0, 5).map((inst) => `
             <div class="item">
               <div class="item-header">
                 <span class="item-title">${escapeHtml(inst.softwareName || inst.software_name || '未知软件')}</span>
@@ -260,36 +300,32 @@
               <div class="item-meta">${escapeHtml(inst.userName || inst.user_name || '未知用户')}</div>
               <div class="item-footer">
                 <span>${escapeHtml(inst.macAddress || inst.mac_address || '-')}</span>
-                <span>${escapeHtml(new Date(inst.createdAt || inst.created_at || Date.now()).toLocaleDateString())}</span>
+                <span>${escapeHtml(formatDate(inst.createdAt || inst.created_at))}</span>
               </div>
             </div>
-          `;
-        }).join('');
-      } catch (error) {
-        console.error('Error loading recent installations:', error);
-        document.getElementById('recent-installations').innerHTML = '<div class="empty-state">加载失败</div>';
-      }
-    }
-
-    // 加载最近激活
-    async function loadRecentActivations() {
-      try {
-        const response = await fetch('/api/activations', { credentials: 'include' });
-        const activations = await response.json();
-
-        const container = document.getElementById('recent-activations');
-
-        if (!activations || activations.length === 0) {
-          container.innerHTML = '<div class="empty-state">暂无激活</div>';
-          return;
+          `).join('');
+        } catch (error) {
+          console.error('[overview] 最近注册加载失败:', error);
+          setText('total-installations', EMPTY);
+          container.innerHTML = `<div class="empty-state error">加载失败：${escapeHtml(error.message)}</div>`;
         }
+      }
 
-        // 取最新5条
-        const recent = activations.slice(0, 5);
-        container.innerHTML = recent.map(act => {
-          const keyDisplay = act.activationKey || act.activation_key || '-';
-          const maskedKey = keyDisplay.length > 8 ? keyDisplay.substring(0, 4) + '***' + keyDisplay.substring(keyDisplay.length - 4) : keyDisplay;
-          return `
+      /** 最近激活 */
+      async function loadRecentActivations() {
+        const container = document.getElementById('recent-activations');
+        try {
+          const activations = await AdminCore.api('/api/activations');
+          if (!Array.isArray(activations) || activations.length === 0) {
+            container.innerHTML = '<div class="empty-state">暂无激活</div>';
+            return;
+          }
+          container.innerHTML = activations.slice(0, 5).map((act) => {
+            const keyDisplay = String(act.activationKey || act.activation_key || '-');
+            const maskedKey = keyDisplay.length > 8
+              ? keyDisplay.substring(0, 4) + '***' + keyDisplay.substring(keyDisplay.length - 4)
+              : keyDisplay;
+            return `
             <div class="item">
               <div class="item-header">
                 <span class="item-title">${escapeHtml(act.softwareName || act.software_name || '未知软件')}</span>
@@ -297,30 +333,44 @@
               <div class="item-meta">${escapeHtml(act.userName || act.user_name || '未知用户')}</div>
               <div class="item-footer">
                 <span>${escapeHtml(maskedKey)}</span>
-                <span>${escapeHtml(new Date(act.createdAt || act.created_at || Date.now()).toLocaleDateString())}</span>
+                <span>${escapeHtml(formatDate(act.createdAt || act.created_at))}</span>
               </div>
             </div>
           `;
-        }).join('');
-      } catch (error) {
-        console.error('Error loading recent activations:', error);
-        document.getElementById('recent-activations').innerHTML = '<div class="empty-state">加载失败</div>';
+          }).join('');
+        } catch (error) {
+          console.error('[overview] 最近激活加载失败:', error);
+          container.innerHTML = `<div class="empty-state error">加载失败：${escapeHtml(error.message)}</div>`;
+        }
       }
-    }
 
-    // 当前页高亮由 /js/admin-sidebar.js 的 CURRENT_PATH 自动处理，无需此处再写
+      /** 一次性刷新全部数据 */
+      async function refreshAll() {
+        loadErrors = [];
+        await Promise.all([
+          loadStats(),
+          loadRecentOrders(),
+          loadRecentInstallations(),
+          loadRecentActivations()
+        ]);
+      }
 
-    // 初始化
-    document.addEventListener('DOMContentLoaded', () => {
-      loadSettings();
-      loadStats();
-      loadRecentOrders();
-      loadRecentInstallations();
-      loadRecentActivations();
-    });
+      document.addEventListener('DOMContentLoaded', () => {
+        renderStatIcons();
+
+        const refreshButton = document.getElementById('btn-refresh-overview');
+        if (refreshButton) {
+          refreshButton.addEventListener('click', () => {
+            AdminCore.withBusy(refreshButton, refreshAll, '刷新中...');
+          });
+        }
+
+        refreshAll();
+      });
+    })();
   </script>
-  <script src="/js/admin-theme.js" defer></script>
-  <script src="/js/lucide-icons.js"></script>
-  <script src="/js/admin-sidebar.js?v=20260622-2300" defer></script>
+  <script src="/js/admin-theme.js?v=20261222c" defer></script>
+  <script src="/js/lucide-icons.js?v=20261222c"></script>
+  <script src="/js/admin-sidebar.js?v=20261222c" defer></script>
 </body>
 </html>

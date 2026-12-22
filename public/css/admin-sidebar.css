@@ -58,44 +58,6 @@
   color: var(--admin-text-primary, #24292f);
 }
 .admin-sidebar .sb-collapse-btn svg { width: 16px; height: 16px; }
-.admin-sidebar .sb-search {
-  padding: 10px 12px;
-  flex-shrink: 0;
-  border-bottom: 1px solid var(--admin-border-light, #eaeef2);
-}
-.admin-sidebar .sb-search-wrap {
-  display: flex; align-items: center; gap: 6px;
-  padding: 0 8px;
-  height: 30px;
-  background: var(--admin-bg-page, #f6f9fc);
-  border: 1px solid var(--admin-border, #d0d7de);
-  border-radius: 6px;
-  transition: border-color 0.12s, box-shadow 0.12s;
-}
-.admin-sidebar .sb-search-wrap:focus-within {
-  border-color: var(--admin-primary, #0969da);
-  box-shadow: 0 0 0 2px rgba(9, 105, 218, 0.2);
-}
-.admin-sidebar .sb-search-wrap svg { width: 14px; height: 14px; color: var(--admin-text-muted, #8c959f); flex-shrink: 0; }
-.admin-sidebar .sb-search-input {
-  flex: 1;
-  border: none;
-  background: transparent;
-  outline: none;
-  color: var(--admin-text-primary, #24292f);
-  font-size: 13px;
-  font-family: inherit;
-}
-.admin-sidebar .sb-search-input::placeholder { color: var(--admin-text-muted, #8c959f); }
-.admin-sidebar .sb-search-kbd {
-  font-size: 10px;
-  padding: 1px 5px;
-  border: 1px solid var(--admin-border, #d0d7de);
-  border-radius: 3px;
-  color: var(--admin-text-muted, #8c959f);
-  background: var(--admin-bg-card, #fff);
-  font-family: monospace;
-}
 .admin-sidebar .sb-nav {
   flex: 1;
   overflow-y: auto;
@@ -117,9 +79,6 @@
   padding: 0;
   margin: 0;
   display: block;  /* 覆盖 style.css 全局 nav ul { display: flex } */
-}
-.admin-sidebar .sb-submenu {
-  display: block;
 }
 .admin-sidebar .sb-link {
   display: flex;
@@ -247,14 +206,12 @@
   color: var(--admin-primary, #0969da);
 }
 .admin-sidebar .sb-logout-btn svg { width: 16px; height: 16px; }
-.admin-sidebar .sb-hidden { display: none !important; }
 
 /* 折叠态 */
 body.sidebar-collapsed .admin-sidebar {
   --sidebar-width-current: var(--admin-sidebar-width-collapsed, 56px);
 }
 body.sidebar-collapsed .admin-sidebar .sb-logo-text,
-body.sidebar-collapsed .admin-sidebar .sb-search,
 body.sidebar-collapsed .admin-sidebar .sb-group-label,
 body.sidebar-collapsed .admin-sidebar .sb-link .sb-label,
 body.sidebar-collapsed .admin-sidebar .sb-link .sb-chevron,
@@ -269,6 +226,7 @@ body.sidebar-collapsed .admin-sidebar .sb-link {
   padding: 8px 0;
   margin: 1px 6px;
 }
+/* 折叠态子菜单隐藏；点父菜单会自动展开侧栏（见 admin-sidebar.js bindSubmenuToggles） */
 body.sidebar-collapsed .admin-sidebar .sb-submenu { display: none; }
 body.sidebar-collapsed .admin-sidebar .sb-footer {
   flex-direction: column;
@@ -276,35 +234,13 @@ body.sidebar-collapsed .admin-sidebar .sb-footer {
   gap: 6px;
 }
 
-/* 折叠态 submenu popover（hover parent） */
-body.sidebar-collapsed .admin-sidebar .sb-group > .sb-link.has-popover-open::after {
-  content: attr(data-popover);
-  position: absolute;
-  left: calc(100% + 4px);
-  top: 0;
-  min-width: 180px;
-  background: var(--admin-bg-card, #fff);
-  border: 1px solid var(--admin-border, #d0d7de);
-  border-radius: 6px;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.08);
-  padding: 6px 0;
-  z-index: 1001;
-  color: var(--admin-text-primary, #24292f);
-  font-size: 13px;
-  font-weight: 400;
-  white-space: nowrap;
-}
-body.sidebar-collapsed .admin-sidebar .sb-group > .sb-link.has-popover-open .sb-popover-list {
-  list-style: none;
-  padding: 0; margin: 0;
-}
-body.sidebar-collapsed .admin-sidebar .sb-group > .sb-link.has-popover-open .sb-popover-list a {
-  display: block;
-  padding: 6px 14px;
-  color: var(--admin-text-secondary, #57606a);
-  text-decoration: none;
-}
-body.sidebar-collapsed .admin-sidebar .sb-group > .sb-link.has-popover-open .sb-popover-list a:hover {
-  background: var(--admin-bg-hover, #f1f5f9);
-  color: var(--admin-text-primary, #24292f);
+/* 窄屏：侧栏以浮层形式展开，内容区始终只给图标条让位（pages/admin.css 的 @media 同步） */
+@media (max-width: 768px) {
+  .admin-sidebar {
+    box-shadow: 0 0 24px rgba(0, 0, 0, 0.18);
+  }
+  .admin-sidebar .sb-link {
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
 }

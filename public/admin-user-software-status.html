@@ -3,196 +3,251 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>博铭科技 - 用户软件状态</title>
+  <title>博铭科技 - 软件安装</title>
   <link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/themes/theme-variables.css">
-  <link rel="stylesheet" href="/css/pages/admin.css?v=20260623-1503">
-  <link rel="stylesheet" href="/css/admin-theme.css?v=20260623-1503">
-  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20260622-1700">
+  <link rel="stylesheet" href="/css/pages/admin.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-theme.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20261222b">
   <!-- 安全渲染工具：转义 / 地址白名单的唯一事实来源（public/js/safe-html.js） -->
-  <script src="/js/safe-html.js?v=1"></script>
+  <script src="/js/safe-html.js?v=20261222c"></script>
+  <script src="/js/toast.js?v=20261222c"></script>
+  <script src="/js/admin-core.js?v=20261222c"></script>
 </head>
 <body>
   <div class="admin-layout">
     <main class="admin-main">
       <div class="page-header">
-        <h1>用户软件状态</h1>
+        <div>
+          <h1>软件安装</h1>
+          <p class="page-desc">「已过期」由到期定时任务写入（lock=1），「管理员锁定」为人工操作（lock=2）。</p>
+        </div>
       </div>
-
-      <div class="message" id="message"></div>
 
       <div class="stats-grid">
         <div class="stat-card">
-          <div class="stat-number" id="total-uss">0</div>
-          <div class="stat-label">总记录</div>
+          <div class="number" id="total-uss">—</div>
+          <div class="label">总记录</div>
         </div>
-        <div class="stat-card success">
-          <div class="stat-number" id="active-uss">0</div>
-          <div class="stat-label">正常</div>
+        <div class="stat-card">
+          <div class="number" id="active-uss">—</div>
+          <div class="label">正常</div>
         </div>
-        <div class="stat-card warning">
-          <div class="stat-number" id="expired-uss">0</div>
-          <div class="stat-label">已过期</div>
+        <div class="stat-card">
+          <div class="number" id="expired-uss">—</div>
+          <div class="label">已过期</div>
         </div>
-        <div class="stat-card danger">
-          <div class="stat-number" id="locked-uss">0</div>
-          <div class="stat-label">管理员锁定</div>
+        <div class="stat-card">
+          <div class="number" id="locked-uss">—</div>
+          <div class="label">管理员锁定</div>
         </div>
       </div>
 
       <div class="card">
         <div class="search-box">
-          <input type="text" id="search-input" placeholder="搜索用户或软件名..." oninput="filterStatus()">
+          <label class="sr-only" for="search-input">按用户名或软件名搜索</label>
+          <input type="text" id="search-input" placeholder="搜索用户或软件名..." autocomplete="off">
         </div>
         <div class="table-container">
           <table class="data-table">
             <thead>
               <tr>
-                <th>ID</th>
-                <th>用户</th>
-                <th>软件</th>
-                <th>首次安装</th>
-                <th>最近激活</th>
-                <th>累计天数</th>
-                <th>到期日</th>
-                <th>状态</th>
-                <th>操作</th>
+                <th scope="col">ID</th>
+                <th scope="col">用户</th>
+                <th scope="col">软件</th>
+                <th scope="col">首次安装</th>
+                <th scope="col">最近激活</th>
+                <th scope="col">累计天数</th>
+                <th scope="col">到期日</th>
+                <th scope="col">状态</th>
+                <th scope="col">操作</th>
               </tr>
             </thead>
             <tbody id="status-tbody">
-              <tr><td colspan="9" class="empty-state">加载中...</td></tr>
+              <tr><td colspan="9" class="loading-state">加载中...</td></tr>
             </tbody>
           </table>
+        </div>
+        <div class="pagination">
+          <span class="page-info" id="total-info">共 0 条</span>
         </div>
       </div>
     </main>
   </div>
 
   <script>
-    let statusList = [];
+    /**
+     * 用户软件状态（管理员）。
+     *
+     * 关键点：
+     * - 品牌信息（公司名 / Logo）统一由 admin-sidebar.js 处理，页面不再写 loadSettings()。
+     *   旧代码在 <script> 解析期就调用 loadSettings()，那时侧栏还没挂载，
+     *   #header-logo-text 为 null 抛错被 catch 吞掉，品牌信息永远不生效。
+     * - lock / unlock 必须 try/catch + 按钮忙态：旧代码没有 try/catch，
+     *   网络异常会变成未捕获的 rejection，按钮还能连点。
+     * - 状态徽章区分「已过期」(lock=1) 与「管理员锁定」(lock=2)，语义不再混淆。
+     */
+    (function () {
+      'use strict';
 
-    async function loadSettings() {
-      try {
-        const response = await fetch('/api/settings', { credentials: 'include' });
-        if (!response.ok && response.status === 401) { window.location.href = '/login'; return; }
-        const settings = await response.json();
-        if (settings.companyName) {
-          document.getElementById('header-logo-text').textContent = ' ' + settings.companyName + ' 管理后台';
-          document.title = settings.companyName + ' - 用户软件状态';
-        }
-        // Logo 地址先过白名单再转义 —— 管理员可控的字段不能直接拼进 HTML。
-        const logoUrl = SafeHtml.escapeHtml(SafeHtml.safeImageUrl(settings.logo));
-        if (logoUrl) {
-          document.getElementById('header-logo-icon').outerHTML =
-            '<img src="' + logoUrl + '?t=' + Date.now() + '" alt="Logo" id="header-logo-icon" style="height:40px;width:auto;">';
-        }
-        if (settings.siteTheme) document.documentElement.setAttribute('data-theme', settings.siteTheme);
-      } catch (error) { console.error('Error loading settings:', error); }
-    }
+      var statusList = [];
+      var tbody = document.getElementById('status-tbody');
 
-    /** 转义统一走 SafeHtml（public/js/safe-html.js），避免各页面各抄一份。 */
-    function escapeHtml(s) {
-      return SafeHtml.escapeHtml(s);
-    }
-
-    function formatDate(s) {
-      if (!s) return '-';
-      const d = new Date(s);
-      return isNaN(d.getTime()) ? '-' : d.toLocaleDateString('zh-CN');
-    }
-
-    async function loadStatus() {
-      try {
-        const response = await fetch('/api/admin/user-software-status', { credentials: 'include' });
-        if (response.status === 401) { window.location.href = '/login'; return; }
-        statusList = await response.json();
-        renderStats();
-        renderTable();
-      } catch (error) {
-        console.error('Error loading user software status:', error);
-        showMessage('加载用户软件状态失败', 'error');
+      function escapeHtml(value) {
+        return SafeHtml.escapeHtml(value);
       }
-    }
 
-    function renderStats() {
-      document.getElementById('total-uss').textContent = statusList.length;
-      document.getElementById('active-uss').textContent = statusList.filter(x => x.lock === 0).length;
-      document.getElementById('expired-uss').textContent = statusList.filter(x => x.lock === 1).length;
-      document.getElementById('locked-uss').textContent = statusList.filter(x => x.lock === 2).length;
-    }
+      function formatDate(value) {
+        if (!value) return '-';
+        var date = new Date(value);
+        if (isNaN(date.getTime())) return '-';
+        return date.toLocaleDateString('zh-CN');
+      }
 
-    function filterStatus() {
-      const search = document.getElementById('search-input').value.toLowerCase();
-      const filtered = statusList.filter(x =>
-        !search ||
-        (x.userName && x.userName.toLowerCase().includes(search)) ||
-        (x.softwareShortName && x.softwareShortName.toLowerCase().includes(search))
-      );
-      renderTableData(filtered);
-    }
+      /** lock: 0=正常 1=已过期 2=管理员锁定 */
+      function getStatusBadge(lock) {
+        if (lock === 0) return '<span class="badge badge-success">正常</span>';
+        if (lock === 1) return '<span class="badge badge-danger">已过期</span>';
+        if (lock === 2) return '<span class="badge badge-warning">管理员锁定</span>';
+        return '<span class="badge badge-neutral">未知状态</span>';
+      }
 
-    function renderTable() { renderTableData(statusList); }
+      function getFilteredItems() {
+        var keyword = document.getElementById('search-input').value.trim().toLowerCase();
+        if (!keyword) return statusList.slice();
+        return statusList.filter(function (item) {
+          var user = item.userName === null || item.userName === undefined ? '' : String(item.userName);
+          var software = item.softwareShortName === null || item.softwareShortName === undefined ? '' : String(item.softwareShortName);
+          return user.toLowerCase().indexOf(keyword) !== -1 ||
+                 software.toLowerCase().indexOf(keyword) !== -1;
+        });
+      }
 
-    function renderTableData(data) {
-      const tbody = document.getElementById('status-tbody');
-      if (!data || data.length === 0) {
+      function renderLoading() {
+        tbody.innerHTML = '<tr><td colspan="9" class="loading-state">加载中...</td></tr>';
+      }
+
+      function renderError(message) {
+        tbody.innerHTML =
+          '<tr><td colspan="9" class="empty-state error">加载失败：' + escapeHtml(message) +
+          ' <button type="button" class="btn btn-sm" data-action="retry">重试</button></td></tr>';
+      }
+
+      function renderEmpty() {
         tbody.innerHTML = '<tr><td colspan="9" class="empty-state">暂无用户软件状态记录</td></tr>';
-        return;
       }
-      tbody.innerHTML = data.map(item => {
-        let lockText, lockColor;
-        if (item.lock === 0) { lockText = '正常'; lockColor = '#22c55e'; }
-        else if (item.lock === 1) { lockText = '已过期'; lockColor = '#ef4444'; }
-        else if (item.lock === 2) { lockText = '管理员锁定'; lockColor = '#ef4444'; }
-        else { lockText = '未知状态'; lockColor = '#94a3b8'; }
-        const actionBtn = item.lock === 0
-          ? `<button class="btn btn-danger" onclick="lockRecord(${item.id})">锁定</button>`
-          : `<button class="btn btn-success" onclick="unlockRecord(${item.id})">解锁</button>`;
-        return `
-          <tr>
-            <td>${item.id}</td>
-            <td>${escapeHtml(item.userName)}</td>
-            <td>${escapeHtml(item.softwareShortName)}</td>
-            <td>${formatDate(item.firstRun)}</td>
-            <td>${formatDate(item.lastActivatedAt)}</td>
-            <td>${item.duration}</td>
-            <td>${formatDate(item.expireDate)}</td>
-            <td><span style="color: ${lockColor}; font-weight: 600;">${lockText}</span></td>
-            <td>${actionBtn}</td>
-          </tr>
-        `;
-      }).join('');
-    }
 
-    async function lockRecord(id) {
-      if (!confirm('确定锁定此记录？锁定后该用户将无法使用此软件。')) return;
-      const response = await fetch(`/api/admin/user-software-status/${id}/lock`, { method: 'POST', credentials: 'include' });
-      if (response.status === 401) { window.location.href = '/login'; return; }
-      if (response.ok) { showMessage('已锁定', 'success'); loadStatus(); }
-      else { showMessage('锁定失败', 'error'); }
-    }
+      function renderTable() {
+        var items = getFilteredItems();
+        if (!items.length) {
+          renderEmpty();
+          return;
+        }
 
-    async function unlockRecord(id) {
-      if (!confirm('确定解锁此记录？')) return;
-      const response = await fetch(`/api/admin/user-software-status/${id}/unlock`, { method: 'POST', credentials: 'include' });
-      if (response.status === 401) { window.location.href = '/login'; return; }
-      if (response.ok) { showMessage('已解锁', 'success'); loadStatus(); }
-      else { showMessage('解锁失败', 'error'); }
-    }
+        tbody.innerHTML = items.map(function (item) {
+          var actionButton = item.lock === 0
+            ? '<button type="button" class="btn btn-sm btn-danger" data-action="lock" data-id="' +
+                escapeHtml(item.id) + '">锁定</button>'
+            : '<button type="button" class="btn btn-sm btn-success" data-action="unlock" data-id="' +
+                escapeHtml(item.id) + '">解锁</button>';
 
-    function showMessage(text, type) {
-      const el = document.getElementById('message');
-      el.textContent = text;
-      el.className = 'message ' + type;
-      setTimeout(() => { el.textContent = ''; el.className = 'message'; }, 3000);
-    }
+          return '' +
+            '<tr>' +
+              '<td>' + escapeHtml(item.id) + '</td>' +
+              '<td>' + escapeHtml(item.userName || '-') + '</td>' +
+              '<td>' + escapeHtml(item.softwareShortName || '-') + '</td>' +
+              '<td>' + escapeHtml(formatDate(item.firstRun)) + '</td>' +
+              '<td>' + escapeHtml(formatDate(item.lastActivatedAt)) + '</td>' +
+              '<td>' + escapeHtml(item.duration === null || item.duration === undefined ? '-' : item.duration) + '</td>' +
+              '<td>' + escapeHtml(formatDate(item.expireDate)) + '</td>' +
+              '<td>' + getStatusBadge(item.lock) + '</td>' +
+              '<td class="table-actions">' + actionButton + '</td>' +
+            '</tr>';
+        }).join('');
+      }
 
-    loadSettings();
-    loadStatus();
+      function updateStats() {
+        var items = getFilteredItems();
+        document.getElementById('total-uss').textContent = String(items.length);
+        document.getElementById('active-uss').textContent = String(items.filter(function (x) { return x.lock === 0; }).length);
+        document.getElementById('expired-uss').textContent = String(items.filter(function (x) { return x.lock === 1; }).length);
+        document.getElementById('locked-uss').textContent = String(items.filter(function (x) { return x.lock === 2; }).length);
+        document.getElementById('total-info').textContent = '共 ' + items.length + ' 条';
+      }
+
+      function resetStats() {
+        document.getElementById('total-uss').textContent = '—';
+        document.getElementById('active-uss').textContent = '—';
+        document.getElementById('expired-uss').textContent = '—';
+        document.getElementById('locked-uss').textContent = '—';
+        document.getElementById('total-info').textContent = '共 0 条';
+      }
+
+      async function loadStatus() {
+        renderLoading();
+        try {
+          var data = await AdminCore.api('/api/admin/user-software-status');
+          statusList = Array.isArray(data) ? data : [];
+          updateStats();
+          renderTable();
+        } catch (error) {
+          if (error && error.isAuthError) return;
+          console.error('[admin-user-software-status] 加载失败:', error);
+          statusList = [];
+          resetStats();
+          renderError(error && error.message ? error.message : '未知错误');
+        }
+      }
+
+      async function changeLock(id, action, button) {
+        var isLock = action === 'lock';
+        var question = isLock
+          ? '确定锁定此记录？锁定后该用户将无法使用此软件。'
+          : '确定解锁此记录？解锁会同时把到期日顺延 30 天。';
+        if (!confirm(question)) return;
+
+        await AdminCore.withBusy(button, async function () {
+          try {
+            await AdminCore.api(
+              '/api/admin/user-software-status/' + encodeURIComponent(id) + '/' + action,
+              { method: 'POST' }
+            );
+            AdminCore.toast(isLock ? '已锁定' : '已解锁', 'success');
+            await loadStatus();
+          } catch (error) {
+            if (error && error.isAuthError) return;
+            console.error('[admin-user-software-status] ' + action + ' 失败:', error);
+            AdminCore.toast(error && error.message ? error.message : (isLock ? '锁定失败' : '解锁失败'), 'error');
+          }
+        }, isLock ? '锁定中...' : '解锁中...');
+      }
+
+      tbody.addEventListener('click', function (event) {
+        var btn = event.target.closest('[data-action]');
+        if (!btn) return;
+        var action = btn.getAttribute('data-action');
+        var id = btn.getAttribute('data-id');
+
+        if (action === 'retry') {
+          loadStatus();
+        } else if (action === 'lock' || action === 'unlock') {
+          changeLock(id, action, btn);
+        }
+      });
+
+      document.getElementById('search-input').addEventListener('input', function () {
+        updateStats();
+        renderTable();
+      });
+
+      document.addEventListener('DOMContentLoaded', function () {
+        loadStatus();
+      });
+    })();
   </script>
-  <script src="/js/admin-theme.js" defer></script>
-  <script src="/js/lucide-icons.js"></script>
-  <script src="/js/admin-sidebar.js?v=20260622-2300" defer></script>
+  <script src="/js/admin-theme.js?v=20261222c" defer></script>
+  <script src="/js/lucide-icons.js?v=20261222c"></script>
+  <script src="/js/admin-sidebar.js?v=20261222c" defer></script>
 </body>
 </html>

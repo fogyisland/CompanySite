@@ -182,6 +182,8 @@ body.sidebar-collapsed .admin-main {
 }
 
 /* ---------- Generic component classes ---------- */
+/* 这些类与 pages/admin.css 的 .btn / .card / .data-table 是同一套设计，
+   这里只保留 admin-theme.css 原本就提供的别名，数值与基础组件保持一致。 */
 .admin-card {
   background: var(--admin-bg-card);
   border: 1px solid var(--admin-border);
@@ -197,48 +199,81 @@ body.sidebar-collapsed .admin-main {
 }
 .admin-table th {
   background: var(--admin-bg-hover);
-  color: var(--admin-text-primary);
+  color: var(--admin-text-secondary);
+  font-size: 12px;
   font-weight: 600;
-  padding: 8px 12px;
+  padding: 10px 12px;
   text-align: left;
   border-bottom: 1px solid var(--admin-border);
+  white-space: nowrap;
 }
 .admin-table td {
-  padding: 8px 12px;
-  height: var(--admin-row-height);
+  padding: 10px 12px;
   border-bottom: 1px solid var(--admin-border-light);
   color: var(--admin-text-primary);
+  vertical-align: top;
+}
+.admin-table tbody tr:hover {
+  background: var(--admin-bg-hover);
 }
 [data-mode="dark"] .admin-table tbody tr:nth-child(even) {
   background: rgba(255,255,255,0.02);
 }
+.admin-btn-primary,
+.admin-btn-secondary,
+.admin-btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border: 1px solid var(--admin-border);
+  border-radius: var(--admin-radius);
+  background: var(--admin-bg-card);
+  color: var(--admin-text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 0.12s, border-color 0.12s, color 0.12s;
+}
 .admin-btn-primary {
   background: var(--admin-primary);
+  border-color: var(--admin-primary);
   color: #fff;
-  border: none;
-  padding: 6px 16px;
-  border-radius: var(--admin-radius);
-  font-size: var(--admin-font-size-base);
-  cursor: pointer;
 }
 .admin-btn-primary:hover {
   background: var(--admin-primary-hover);
+  border-color: var(--admin-primary-hover);
 }
-.admin-btn-secondary {
+.admin-btn-secondary:hover {
+  background: var(--admin-bg-hover);
+}
+.admin-btn-danger {
   background: var(--admin-bg-card);
-  color: var(--admin-primary);
-  border: 1px solid var(--admin-primary);
-  padding: 6px 16px;
-  border-radius: var(--admin-radius);
-  font-size: var(--admin-font-size-base);
-  cursor: pointer;
+  border-color: var(--admin-danger);
+  color: var(--admin-danger);
+}
+.admin-btn-danger:hover {
+  background: var(--admin-danger);
+  color: #fff;
+}
+.admin-btn-primary:disabled,
+.admin-btn-secondary:disabled,
+.admin-btn-danger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 .admin-tag {
   display: inline-block;
-  padding: 2px 10px;
-  border-radius: 12px;
+  padding: 2px 8px;
+  border-radius: 999px;
   font-size: var(--admin-font-size-sm);
   font-weight: 500;
+  background: var(--admin-bg-hover);
+  color: var(--admin-text-secondary);
 }
 .admin-tag-success { background: var(--admin-success-bg); color: var(--admin-success); }
 .admin-tag-warning { background: var(--admin-warning-bg); color: var(--admin-warning); }
@@ -451,4 +486,19 @@ body.sidebar-collapsed .admin-main {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+
+/* ---------- Responsive (must be last) ----------
+ * Narrow screens: the sidebar shrinks to an icon bar and the content area yields accordingly.
+ * Why put it here: pages/admin.css loads before this file, and for rules with equal
+ * specificity the later-loaded one wins — a media query placed in admin.css
+ * would be overridden by this file's .admin-main rule.
+ * The sidebar itself narrows via admin-sidebar.css, and auto-collapse is handled by admin-sidebar.js. */
+@media (max-width: 768px) {
+  .admin-main,
+  body.sidebar-collapsed .admin-main {
+    margin-left: var(--admin-sidebar-width-collapsed, 56px);
+    padding: 16px;
+    overflow-x: auto;
+  }
 }

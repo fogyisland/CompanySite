@@ -7,357 +7,598 @@
   <link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/themes/theme-variables.css">
-  <link rel="stylesheet" href="/css/pages/admin.css?v=20260623-1503">
-  <link rel="stylesheet" href="/css/admin-theme.css?v=20260623-1503">
-  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20260622-1700">
+  <link rel="stylesheet" href="/css/pages/admin.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-theme.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20261222b">
   <!-- 安全渲染工具：转义 / 地址白名单的唯一事实来源（public/js/safe-html.js） -->
-  <script src="/js/safe-html.js?v=1"></script>
+  <script src="/js/safe-html.js?v=20261222c"></script>
+  <script src="/js/toast.js?v=20261222c"></script>
+  <script src="/js/admin-core.js?v=20261222c"></script>
 </head>
 <body>
   <div class="admin-layout">
     <main class="admin-main">
-    <div class="page-header">
-      <h1>数据遥测</h1>
-      <div class="admin-actions">
-        <button class="btn-danger btn-small" onclick="clearAllTelemetry()">清空全部数据</button>
-        <a href="/admin-overview" class="btn btn-outline btn-small">返回概览</a>
+      <div class="page-header">
+        <div>
+          <h1>数据遥测</h1>
+          <p class="page-desc">客户端匿名上报的运行数据，可按应用、平台、状态检索与排序。</p>
+        </div>
+        <div class="admin-actions">
+          <button type="button" class="btn btn-secondary btn-small" id="btn-refresh">刷新</button>
+          <button type="button" class="btn btn-danger btn-small" id="btn-clear-all">清空全部数据</button>
+          <a href="/admin" class="btn btn-outline btn-small">返回概览</a>
+        </div>
       </div>
-    </div>
 
-    <!-- Stats Cards -->
-    <div class="stats-grid">
-      <div class="stat-card">
-        <div class="number" id="stat-total">-</div>
-        <div class="label">总记录数</div>
+      <!-- Stats Cards -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="number" id="stat-total">—</div>
+          <div class="label">总记录数</div>
+        </div>
+        <div class="stat-card">
+          <div class="number" id="stat-24h">—</div>
+          <div class="label">24小时内</div>
+        </div>
+        <div class="stat-card">
+          <div class="number" id="stat-apps">—</div>
+          <div class="label">应用数量</div>
+        </div>
+        <div class="stat-card">
+          <div class="number" id="stat-platforms">—</div>
+          <div class="label">平台数量</div>
+        </div>
       </div>
-      <div class="stat-card">
-        <div class="number" id="stat-24h">-</div>
-        <div class="label">24小时内</div>
-      </div>
-      <div class="stat-card">
-        <div class="number" id="stat-apps">-</div>
-        <div class="label">应用数量</div>
-      </div>
-      <div class="stat-card">
-        <div class="number" id="stat-platforms">-</div>
-        <div class="label">平台数量</div>
-      </div>
-    </div>
 
-    <!-- By App -->
-    <div class="form-card" id="by-app-card" style="display: none;">
-      <h3 style="margin-bottom: 15px;">按应用统计</h3>
-      <div id="by-app-stats"></div>
-    </div>
+      <div class="empty-state error" id="stats-error" hidden></div>
 
-    <!-- Telemetry Table -->
-    <div class="form-card">
-      <div class="table-container">
-        <table class="telemetry-table">
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>设备ID</th>
-              <th>应用</th>
-              <th>版本</th>
-              <th>事件数</th>
-              <th>平台</th>
-              <th>IP</th>
-              <th>当前MAC</th>
-              <th>过期时间</th>
-              <th>是否过期</th>
-              <th>时间</th>
-              <th>操作</th>
-            </tr>
-          </thead>
-          <tbody id="telemetry-table">
-            <tr><td colspan="12" class="empty-state">加载中...</td></tr>
-          </tbody>
-        </table>
+      <!-- By App -->
+      <div class="form-card" id="by-app-card" hidden>
+        <div class="card-header">
+          <h2>按应用 / 平台统计</h2>
+        </div>
+        <div id="by-app-stats"></div>
       </div>
-      <div class="pagination">
-        <button id="prev-btn" onclick="prevPage()">上一页</button>
-        <span id="page-info">第 1 页</span>
-        <button id="next-btn" onclick="nextPage()">下一页</button>
+
+      <!-- Telemetry Table -->
+      <div class="form-card">
+        <div class="card-header">
+          <h2>遥测记录</h2>
+          <span class="page-info" id="telemetry-summary">共 0 条</span>
+        </div>
+
+        <div class="form-row">
+          <div class="field">
+            <label for="telemetry-keyword">关键词</label>
+            <input type="search" id="telemetry-keyword" placeholder="按设备ID、应用、平台或 IP 搜索" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="telemetry-status">过期状态</label>
+            <select id="telemetry-status">
+              <option value="">全部状态</option>
+              <option value="normal">正常</option>
+              <option value="expired">已过期</option>
+              <option value="pending">未激活</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-container">
+          <table class="telemetry-table">
+            <thead>
+              <tr>
+                <th scope="col">ID</th>
+                <th scope="col">设备ID</th>
+                <th scope="col">应用</th>
+                <th scope="col">版本</th>
+                <th scope="col" data-sort="eventCount" aria-sort="none" tabindex="0" role="button">事件数</th>
+                <th scope="col">平台</th>
+                <th scope="col">IP</th>
+                <th scope="col">当前MAC</th>
+                <th scope="col">过期时间</th>
+                <th scope="col">是否过期</th>
+                <th scope="col" data-sort="createdAt" aria-sort="none" tabindex="0" role="button">时间</th>
+                <th scope="col">操作</th>
+              </tr>
+            </thead>
+            <tbody id="telemetry-table">
+              <tr><td colspan="12" class="loading-state">加载中…</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="pagination">
+          <button type="button" id="prev-btn">上一页</button>
+          <span id="page-info">第 1 / 1 页</span>
+          <button type="button" id="next-btn">下一页</button>
+        </div>
       </div>
-    </div>
-  </main></div>
+    </main>
+  </div>
 
   <!-- Detail Modal -->
-  <div id="detail-modal" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 1000;">
-    <div style="background: white; margin: 50px auto; padding: 30px; border-radius: 8px; max-width: 800px; max-height: 80vh; overflow-y: auto;">
-      <h2>遥测详情 <button onclick="closeDetail()" style="float: right; border: none; background: none; font-size: 24px; cursor: pointer;">&times;</button></h2>
+  <div class="modal-backdrop" id="detail-modal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="detail-modal-title" tabindex="-1">
+      <div class="card-header">
+        <h2 id="detail-modal-title">遥测详情</h2>
+        <button type="button" class="modal-close" id="detail-modal-close" aria-label="关闭遥测详情">&times;</button>
+      </div>
       <div id="detail-content"></div>
     </div>
   </div>
 
   <script>
-    let currentPage = 0;
-    const pageSize = 50;
-    let totalCount = 0;
+    (function () {
+      'use strict';
 
-    // 转义统一走 SafeHtml：原来的实现（div.textContent → innerHTML）只转义
-    // & < >，不转义引号，被拼进 title="..." 这类属性时会形同虚设。
-    function escapeHtml(text) {
-      return SafeHtml.escapeHtml(text);
-    }
+      var COLSPAN = 12;
+      var pageSize = 50;
+      var currentPage = 0;
+      var totalCount = 0;
 
-    // 从 enrichment 字段计算过期显示文本/状态 class（loadTelemetry + showDetail 共用）
-    function computeExpireDisplay(row) {
-      const expireDate = row.enrichedExpireDate ? new Date(row.enrichedExpireDate) : null;
-      const isExpired = row.enrichedIsExpired;
-      return {
-        expireDate,
-        isExpired,
-        expireText: expireDate
-          ? escapeHtml(expireDate.toLocaleString('zh-CN'))
-          : '<span style="color: var(--admin-text-muted, #999);">未激活</span>',
-        statusClass: isExpired === null ? 'pending' : isExpired === 1 ? 'failed' : 'paid',
-        statusText:  isExpired === null ? '未激活' : isExpired === 1 ? '已过期' : '正常'
+      var state = {
+        rows: [],
+        sortKey: 'createdAt',
+        sortDir: 'desc',
+        loading: false
       };
-    }
 
-    async function loadStats() {
-      try {
-        const response = await fetch('/api/telemetry/stats', { credentials: 'include' });
-        const stats = await response.json();
+      var lastFocusedElement = null;
+      var searchTimer = null;
 
-        document.getElementById('stat-total').textContent = stats.total || 0;
-        document.getElementById('stat-24h').textContent = stats.last24h || 0;
-        document.getElementById('stat-apps').textContent = stats.byApp ? stats.byApp.length : 0;
-        document.getElementById('stat-platforms').textContent = stats.byPlatform ? stats.byPlatform.length : 0;
-
-        // Show by-app stats
-        if (stats.byApp && stats.byApp.length > 0) {
-          document.getElementById('by-app-card').style.display = 'block';
-          document.getElementById('by-app-stats').innerHTML = stats.byApp.map(app =>
-            '<span style="display: inline-block; margin: 5px; padding: 8px 15px; background: var(--light-bg); border-radius: 4px;">' +
-            escapeHtml(app.app_name) + ': <strong>' + app.c + '</strong></span>'
-          ).join('');
-        }
-
-        if (stats.byPlatform && stats.byPlatform.length > 0) {
-          document.getElementById('by-app-card').style.display = 'block';
-          document.getElementById('by-app-stats').innerHTML += '<h4 style="margin-top: 20px;">按平台:</h4>' +
-            stats.byPlatform.map(p =>
-              '<span style="display: inline-block; margin: 5px; padding: 8px 15px; background: var(--light-bg); border-radius: 4px;">' +
-              escapeHtml(p.platform || 'Unknown') + ': <strong>' + p.c + '</strong></span>'
-            ).join('');
-        }
-      } catch (error) {
-        console.error('Error loading stats:', error);
+      /**
+       * HTML 转义 —— 统一走 SafeHtml（public/js/safe-html.js），那里是唯一事实来源。
+       */
+      function escapeHtml(text) {
+        return SafeHtml.escapeHtml(text);
       }
-    }
 
-    async function loadTelemetry() {
-      try {
-        const offset = currentPage * pageSize;
-        const response = await fetch('/api/telemetry?limit=' + pageSize + '&offset=' + offset, { credentials: 'include' });
-        const result = await response.json();
+      /**
+       * 时间渲染统一入口：非法值渲染成「—」，绝不出现 Invalid Date。
+       */
+      function formatTime(value) {
+        if (value === null || value === undefined || value === '') return '—';
+        var date = new Date(value);
+        if (isNaN(date.getTime())) return '—';
+        var pad = function (n) { return String(n).padStart(2, '0'); };
+        return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) +
+          ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes()) + ':' + pad(date.getSeconds());
+      }
 
-        totalCount = result.total || 0;
-        const data = result.data || [];
+      function toTimeValue(value) {
+        if (!value) return 0;
+        var time = new Date(value).getTime();
+        return isNaN(time) ? 0 : time;
+      }
 
-        const tbody = document.getElementById('telemetry-table');
+      /**
+       * 从 enrichment 字段计算过期显示文本 / 状态。
+       * @param {object} row 遥测行
+       */
+      function computeExpireDisplay(row) {
+        var expireDate = row.enrichedExpireDate ? new Date(row.enrichedExpireDate) : null;
+        var isExpired = row.enrichedIsExpired;
+        var hasExpireDate = expireDate && !isNaN(expireDate.getTime());
+        return {
+          expireText: hasExpireDate
+            ? escapeHtml(formatTime(expireDate))
+            : '<span class="placeholder">未激活</span>',
+          statusClass: isExpired === null || isExpired === undefined ? 'pending' : (Number(isExpired) === 1 ? 'failed' : 'paid'),
+          statusText: isExpired === null || isExpired === undefined ? '未激活' : (Number(isExpired) === 1 ? '已过期' : '正常')
+        };
+      }
 
-        if (data.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="12" class="empty-state">暂无遥测数据</td></tr>';
-          document.getElementById('prev-btn').disabled = true;
-          document.getElementById('next-btn').disabled = true;
+      function getKeyword() {
+        var el = document.getElementById('telemetry-keyword');
+        return el ? el.value.trim().toLowerCase() : '';
+      }
+
+      function getStatusFilter() {
+        var el = document.getElementById('telemetry-status');
+        return el ? el.value : '';
+      }
+
+      function matchFilter(row) {
+        var status = getStatusFilter();
+        if (status) {
+          var expired = row.enrichedIsExpired;
+          var kind = (expired === null || expired === undefined) ? 'pending' : (Number(expired) === 1 ? 'expired' : 'normal');
+          if (kind !== status) return false;
+        }
+        var keyword = getKeyword();
+        if (keyword) {
+          var haystack = [
+            row.deviceId, row.appName, row.appVersion, row.platform,
+            row.clientIp, row.osVersion, row.userAgent
+          ].join(' ').toLowerCase();
+          if (haystack.indexOf(keyword) === -1) return false;
+        }
+        return true;
+      }
+
+      function sortRows(rows) {
+        var key = state.sortKey;
+        var dir = state.sortDir === 'asc' ? 1 : -1;
+        var sorted = rows.slice();
+        sorted.sort(function (a, b) {
+          if (key === 'eventCount') {
+            var aCount = Array.isArray(a.events) ? a.events.length : 0;
+            var bCount = Array.isArray(b.events) ? b.events.length : 0;
+            return (aCount - bCount) * dir;
+          }
+          return (toTimeValue(a.createdAt) - toTimeValue(b.createdAt)) * dir;
+        });
+        return sorted;
+      }
+
+      function renderTable() {
+        var tbody = document.getElementById('telemetry-table');
+        var filtered = state.rows.filter(matchFilter);
+        var rows = sortRows(filtered);
+
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="' + COLSPAN + '" class="empty-state">' +
+            (state.rows.length ? '没有符合条件的遥测记录' : '暂无遥测数据') + '</td></tr>';
+          document.getElementById('telemetry-summary').textContent = '共 0 条';
           return;
         }
 
-        tbody.innerHTML = data.map(t => {
-          const events = Array.isArray(t.events) ? t.events : [];
-          const firstSeen = t.firstSeen ? new Date(t.firstSeen).toLocaleString('zh-CN') : '-';
-          const { expireText, statusClass, statusText } = computeExpireDisplay(t);
+        tbody.innerHTML = rows.map(function (t) {
+          var events = Array.isArray(t.events) ? t.events : [];
+          var expire = computeExpireDisplay(t);
           // deviceId / appName 等字段来自**匿名可访问**的 /api/telemetry，
           // 类型都不保证（可能是数字、也可能是对象），统一转成字符串再处理。
-          const deviceId = String(t.deviceId === undefined || t.deviceId === null ? '' : t.deviceId);
+          var deviceId = String(t.deviceId === undefined || t.deviceId === null ? '' : t.deviceId);
+          var rawId = String(t.id);
+          var id = escapeHtml(rawId);
 
-          return `
-            <tr>
-              <td>${escapeHtml(String(t.id))}</td>
-              <td style="font-family: monospace; font-size: 11px;" title="${escapeHtml(deviceId)}">${escapeHtml(deviceId.substring(0, 8))}...</td>
-              <td><span class="app-badge">${escapeHtml(t.appName)}</span></td>
-              <td>${escapeHtml(t.appVersion || '-')}</td>
-              <td><span class="event-count">${events.length}</span></td>
-              <td>${escapeHtml(t.platform || '-')}</td>
-              <td>${escapeHtml(t.clientIp || '-')}</td>
-              <td style="font-family: monospace; font-size: 11px;">${escapeHtml(deviceId)}</td>
-              <td>${expireText}</td>
-              <td><span class="status-tag ${statusClass}">${statusText}</span></td>
-              <td>${escapeHtml(new Date(t.createdAt).toLocaleString('zh-CN'))}</td>
-              <td>
-                <button class="btn-small" onclick="showDetail(${Number(t.id)})">详情</button>
-                <button class="btn-danger btn-small" onclick="deleteTelemetry(${Number(t.id)})">删除</button>
-              </td>
-            </tr>
-          `;
+          return '<tr>' +
+            '<td>' + id + '</td>' +
+            '<td class="mono" title="' + escapeHtml(deviceId) + '">' + escapeHtml(deviceId.substring(0, 8)) + '…</td>' +
+            '<td><span class="app-badge">' + escapeHtml(t.appName) + '</span></td>' +
+            '<td>' + escapeHtml(t.appVersion || '-') + '</td>' +
+            '<td><span class="event-count">' + events.length + '</span></td>' +
+            '<td>' + escapeHtml(t.platform || '-') + '</td>' +
+            '<td>' + escapeHtml(t.clientIp || '-') + '</td>' +
+            '<td class="mono">' + escapeHtml(deviceId) + '</td>' +
+            '<td>' + expire.expireText + '</td>' +
+            '<td><span class="status-tag ' + expire.statusClass + '">' + expire.statusText + '</span></td>' +
+            '<td>' + escapeHtml(formatTime(t.createdAt)) + '</td>' +
+            '<td class="table-actions">' +
+            '<button type="button" class="btn-secondary btn-sm" data-detail="' + escapeHtml(rawId) + '">详情</button>' +
+            '<button type="button" class="btn-danger btn-sm" data-delete="' + escapeHtml(rawId) + '">删除</button>' +
+            '</td>' +
+            '</tr>';
         }).join('');
 
-        updatePagination();
-      } catch (error) {
-        console.error('Error loading telemetry:', error);
-        document.getElementById('telemetry-table').innerHTML =
-          '<tr><td colspan="12" class="empty-state" style="color: red;">加载失败</td></tr>';
+        document.getElementById('telemetry-summary').textContent =
+          '本页 ' + rows.length + ' 条' + (rows.length !== filtered.length ? '（筛选前 ' + filtered.length + ' 条）' : '') +
+          ' · 全库共 ' + totalCount + ' 条';
       }
-    }
 
-    function updatePagination() {
-      const totalPages = Math.ceil(totalCount / pageSize);
-      const currentPageNum = currentPage + 1;
+      function updatePagination() {
+        var totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+        var currentPageNum = currentPage + 1;
 
-      document.getElementById('page-info').textContent = `第 ${currentPageNum} / ${totalPages || 1} 页 (共 ${totalCount} 条)`;
-      document.getElementById('prev-btn').disabled = currentPage === 0;
-      document.getElementById('next-btn').disabled = (currentPage + 1) * pageSize >= totalCount;
-    }
-
-    function prevPage() {
-      if (currentPage > 0) {
-        currentPage--;
-        loadTelemetry();
+        document.getElementById('page-info').textContent =
+          '第 ' + currentPageNum + ' / ' + totalPages + ' 页 (共 ' + totalCount + ' 条)';
+        document.getElementById('prev-btn').disabled = currentPage === 0;
+        document.getElementById('next-btn').disabled = (currentPage + 1) * pageSize >= totalCount;
       }
-    }
 
-    function nextPage() {
-      if ((currentPage + 1) * pageSize < totalCount) {
-        currentPage++;
-        loadTelemetry();
+      async function loadStats() {
+        var errorBox = document.getElementById('stats-error');
+        try {
+          var stats = await AdminCore.api('/api/telemetry/stats');
+
+          document.getElementById('stat-total').textContent = stats.total || 0;
+          document.getElementById('stat-24h').textContent = stats.last24h || 0;
+          document.getElementById('stat-apps').textContent =
+            typeof stats.totalSoftware === 'number' ? stats.totalSoftware : (stats.byApp ? stats.byApp.length : 0);
+          document.getElementById('stat-platforms').textContent =
+            stats.byPlatform ? stats.byPlatform.length : 0;
+
+          errorBox.hidden = true;
+          errorBox.textContent = '';
+
+          // 按应用 / 平台统计
+          var chips = [];
+          if (stats.byApp && stats.byApp.length) {
+            chips.push('<p class="field-hint">按应用</p>');
+            chips.push(stats.byApp.map(function (app) {
+              return '<span class="stat-chip">' + escapeHtml(app.app_name || '未知') + ': <strong>' +
+                escapeHtml(String(app.c)) + '</strong></span>';
+            }).join(''));
+          }
+          if (stats.byPlatform && stats.byPlatform.length) {
+            chips.push('<p class="field-hint">按平台</p>');
+            chips.push(stats.byPlatform.map(function (p) {
+              return '<span class="stat-chip">' + escapeHtml(p.platform || 'Unknown') + ': <strong>' +
+                escapeHtml(String(p.c)) + '</strong></span>';
+            }).join(''));
+          }
+          var card = document.getElementById('by-app-card');
+          var holder = document.getElementById('by-app-stats');
+          if (chips.length) {
+            card.hidden = false;
+            holder.innerHTML = chips.join('');
+          } else {
+            card.hidden = true;
+            holder.innerHTML = '';
+          }
+        } catch (error) {
+          console.error('加载遥测统计失败:', error);
+          document.getElementById('stat-total').textContent = '—';
+          document.getElementById('stat-24h').textContent = '—';
+          document.getElementById('stat-apps').textContent = '—';
+          document.getElementById('stat-platforms').textContent = '—';
+          errorBox.hidden = false;
+          errorBox.textContent = '统计加载失败：' + (error.message || '未知错误') +
+            '（点击表格区的「刷新」可重试）';
+        }
       }
-    }
 
-    async function showDetail(id) {
-      try {
-        const offset = currentPage * pageSize;
-        const response = await fetch('/api/telemetry?limit=1000&offset=0', { credentials: 'include' });
-        const result = await response.json();
-        const t = result.data.find(x => Number(x.id) === Number(id));
+      async function loadTelemetry() {
+        var tbody = document.getElementById('telemetry-table');
+        state.loading = true;
+        document.getElementById('prev-btn').disabled = true;
+        document.getElementById('next-btn').disabled = true;
+        tbody.innerHTML = '<tr><td colspan="' + COLSPAN + '" class="loading-state">加载中…</td></tr>';
 
-        if (!t) return;
-
-        const { expireText, statusClass, statusText } = computeExpireDisplay(t);
-        const events = Array.isArray(t.events) ? t.events : [];
-        const eventsHtml = events.length > 0
-          ? events.map(e => `
-              <div style="margin: 10px 0; padding: 10px; background: var(--light-bg); border-radius: 4px;">
-                <strong>${escapeHtml(e.eventType || 'Unknown')}</strong>
-                <span style="color: var(--text-light); font-size: 12px; margin-left: 10px;">${escapeHtml(e.timestamp || '')}</span>
-                <pre style="margin: 5px 0 0 0; font-size: 12px; white-space: pre-wrap;">${escapeHtml(JSON.stringify(e.properties || {}, null, 2))}</pre>
-              </div>
-            `).join('')
-          : '<p>无事件数据</p>';
-
-        document.getElementById('detail-content').innerHTML = `
-          <div style="margin-top: 20px;">
-            <p><strong>设备ID:</strong> <code>${escapeHtml(t.deviceId)}</code></p>
-            <p><strong>应用名称:</strong> ${escapeHtml(t.appName)}</p>
-            <p><strong>版本:</strong> ${escapeHtml(t.appVersion || '-')}</p>
-            <p><strong>首次运行:</strong> ${t.firstSeen ? new Date(t.firstSeen).toLocaleString('zh-CN') : '-'}</p>
-            <p><strong>平台:</strong> ${escapeHtml(t.platform || '-')}</p>
-            <p><strong>操作系统:</strong> ${escapeHtml(t.osVersion || '-')}</p>
-            <p><strong>IP地址:</strong> ${escapeHtml(t.clientIp || '-')}</p>
-            <p><strong>User-Agent:</strong> <code>${escapeHtml(t.userAgent || '-')}</code></p>
-            <p><strong>接收时间:</strong> ${new Date(t.createdAt).toLocaleString('zh-CN')}</p>
-            <p><strong>当前 MAC:</strong> <code>${escapeHtml(t.deviceId)}</code></p>
-            <p><strong>过期时间:</strong> ${expireText}</p>
-            <p><strong>是否过期:</strong> <span class="status-tag ${statusClass}">${statusText}</span></p>
-            <h3 style="margin-top: 20px;">事件列表 (${events.length})</h3>
-            ${eventsHtml}
-          </div>
-        `;
-        document.getElementById('detail-modal').style.display = 'block';
-      } catch (error) {
-        console.error('Error showing detail:', error);
+        var offset = currentPage * pageSize;
+        try {
+          var result = await AdminCore.api('/api/telemetry?limit=' + pageSize + '&offset=' + offset);
+          totalCount = (result && result.total) || 0;
+          state.rows = (result && result.data) || [];
+          renderTable();
+          updatePagination();
+        } catch (error) {
+          console.error('加载遥测数据失败:', error);
+          state.rows = [];
+          totalCount = 0;
+          tbody.innerHTML = '<tr><td colspan="' + COLSPAN + '" class="empty-state error">加载失败：' +
+            escapeHtml(error.message || '未知错误') +
+            ' <button type="button" class="btn btn-secondary btn-sm" data-retry>重试</button></td></tr>';
+          document.getElementById('telemetry-summary').textContent = '共 0 条';
+          updatePagination();
+        } finally {
+          state.loading = false;
+        }
       }
-    }
 
-    function closeDetail() {
-      document.getElementById('detail-modal').style.display = 'none';
-    }
+      function renderDetail(record) {
+        var events = Array.isArray(record.events) ? record.events : [];
+        var expire = computeExpireDisplay(record);
 
-    async function deleteTelemetry(id) {
-      if (!confirm('确定要删除这条遥测记录吗？')) return;
+        var eventsHtml = events.length
+          ? events.map(function (e) {
+            return '<div class="field">' +
+              '<p><strong>' + escapeHtml(e.eventType || 'Unknown') + '</strong>' +
+              '<span class="page-info"> · ' + escapeHtml(formatTime(e.timestamp)) + '</span></p>' +
+              '<pre class="code-block">' + escapeHtml(JSON.stringify(e.properties || {}, null, 2)) + '</pre>' +
+              '</div>';
+          }).join('')
+          : '<p class="empty-state">无事件数据</p>';
 
-      try {
-        const response = await fetch('/api/telemetry/' + id, {
-          method: 'DELETE',
-          credentials: 'include'
+        document.getElementById('detail-content').innerHTML =
+          '<div class="detail-item"><label>设备ID</label><span class="value mono">' +
+            escapeHtml(String(record.deviceId || '-')) + '</span></div>' +
+          '<div class="detail-item"><label>应用名称</label><span class="value">' +
+            escapeHtml(record.appName || '-') + '</span></div>' +
+          '<div class="detail-item"><label>版本</label><span class="value">' +
+            escapeHtml(record.appVersion || '-') + '</span></div>' +
+          '<div class="detail-item"><label>首次运行</label><span class="value">' +
+            escapeHtml(formatTime(record.firstSeen)) + '</span></div>' +
+          '<div class="detail-item"><label>平台</label><span class="value">' +
+            escapeHtml(record.platform || '-') + '</span></div>' +
+          '<div class="detail-item"><label>操作系统</label><span class="value">' +
+            escapeHtml(record.osVersion || '-') + '</span></div>' +
+          '<div class="detail-item"><label>IP地址</label><span class="value">' +
+            escapeHtml(record.clientIp || '-') + '</span></div>' +
+          '<div class="detail-item"><label>User-Agent</label><span class="value mono">' +
+            escapeHtml(record.userAgent || '-') + '</span></div>' +
+          '<div class="detail-item"><label>接收时间</label><span class="value">' +
+            escapeHtml(formatTime(record.createdAt)) + '</span></div>' +
+          '<div class="detail-item"><label>过期时间</label><span class="value">' +
+            expire.expireText + '</span></div>' +
+          '<div class="detail-item"><label>是否过期</label><span class="value">' +
+            '<span class="status-tag ' + expire.statusClass + '">' + expire.statusText + '</span></span></div>' +
+          '<h3 class="section-header">事件列表 (' + events.length + ')</h3>' +
+          eventsHtml;
+      }
+
+      function openDetailModal(record) {
+        lastFocusedElement = document.activeElement;
+        renderDetail(record);
+        var modal = document.getElementById('detail-modal');
+        modal.hidden = false;
+        document.getElementById('detail-modal-close').focus();
+      }
+
+      function closeDetailModal() {
+        var modal = document.getElementById('detail-modal');
+        if (modal.hidden) return;
+        modal.hidden = true;
+        document.getElementById('detail-content').innerHTML = '';
+        if (lastFocusedElement && typeof lastFocusedElement.focus === 'function') {
+          lastFocusedElement.focus();
+        }
+        lastFocusedElement = null;
+      }
+
+      /**
+       * 打开单条遥测详情。
+       *
+       * 旧实现是「拉 1000 条列表再 find」，记录不在前 1000 条内时**静默返回**，
+       * 点了「详情」毫无反应。这里改为按 id 请求单条；
+       * 后端尚未提供该路由时（404 且响应体不是 JSON）才降级为列表扫描，并明确提示。
+       */
+      async function showDetail(id, button) {
+        await AdminCore.withBusy(button, async function () {
+          var record = null;
+          try {
+            record = await AdminCore.api('/api/telemetry/' + encodeURIComponent(String(id)));
+          } catch (error) {
+            var routeMissing = error.status === 404 && !error.payload;
+            if (!routeMissing) {
+              AdminCore.toast('读取详情失败：' + (error.message || '未知错误'), 'error');
+              return;
+            }
+            try {
+              var list = await AdminCore.api('/api/telemetry?limit=1000&offset=0');
+              var rows = (list && list.data) || [];
+              record = rows.find(function (item) { return Number(item.id) === Number(id); }) || null;
+            } catch (fallbackError) {
+              AdminCore.toast('读取详情失败：' + (fallbackError.message || '未知错误'), 'error');
+              return;
+            }
+            if (!record) {
+              AdminCore.toast('未找到该记录（可能不在最近 1000 条内）', 'error');
+              return;
+            }
+            AdminCore.toast('后端尚未提供单条查询接口，已降级为列表扫描', 'warn');
+          }
+          openDetailModal(record);
+        }, '加载中…');
+      }
+
+      async function deleteTelemetry(id, button) {
+        if (!window.confirm('确定要删除这条遥测记录吗？')) return;
+
+        await AdminCore.withBusy(button, async function () {
+          try {
+            await AdminCore.api('/api/telemetry/' + encodeURIComponent(String(id)), { method: 'DELETE' });
+            AdminCore.toast('已删除该遥测记录', 'success');
+            await loadTelemetry();
+            await loadStats();
+          } catch (error) {
+            console.error('删除遥测记录失败:', error);
+            AdminCore.toast('删除失败：' + (error.message || '未知错误'), 'error');
+          }
+        }, '删除中…');
+      }
+
+      async function clearAllTelemetry() {
+        if (!window.confirm('警告：确定要清空所有遥测数据吗？此操作不可恢复！')) return;
+        if (!window.confirm('再次确认：所有遥测数据将被永久删除！')) return;
+
+        var button = document.getElementById('btn-clear-all');
+        await AdminCore.withBusy(button, async function () {
+          try {
+            await AdminCore.api('/api/telemetry', { method: 'DELETE' });
+            AdminCore.toast('遥测数据已清空', 'success');
+            currentPage = 0;
+            await loadTelemetry();
+            await loadStats();
+          } catch (error) {
+            console.error('清空遥测数据失败:', error);
+            AdminCore.toast('清空失败：' + (error.message || '未知错误'), 'error');
+          }
+        }, '清空中…');
+      }
+
+      function applySort(key) {
+        if (state.sortKey === key) {
+          state.sortDir = state.sortDir === 'asc' ? 'desc' : 'asc';
+        } else {
+          state.sortKey = key;
+          state.sortDir = 'desc';
+        }
+        var headers = document.querySelectorAll('#telemetry-table thead th[data-sort]');
+        for (var i = 0; i < headers.length; i++) {
+          headers[i].setAttribute('aria-sort', headers[i].getAttribute('data-sort') === key
+            ? (state.sortDir === 'asc' ? 'ascending' : 'descending')
+            : 'none');
+        }
+        renderTable();
+      }
+
+      document.addEventListener('DOMContentLoaded', function () {
+        document.getElementById('btn-refresh').addEventListener('click', function () {
+          AdminCore.withBusy(this, async function () {
+            await loadStats();
+            await loadTelemetry();
+          }, '刷新中…');
         });
-        if (response.ok) {
-          loadTelemetry();
-          loadStats();
-        }
-      } catch (error) {
-        console.error('Error deleting telemetry:', error);
-      }
-    }
 
-    async function clearAllTelemetry() {
-      if (!confirm('警告：确定要清空所有遥测数据吗？此操作不可恢复！')) return;
-      if (!confirm('再次确认：所有遥测数据将被永久删除！')) return;
+        document.getElementById('btn-clear-all').addEventListener('click', clearAllTelemetry);
 
-      try {
-        const response = await fetch('/api/telemetry', {
-          method: 'DELETE',
-          credentials: 'include'
+        document.getElementById('prev-btn').addEventListener('click', function () {
+          if (state.loading || currentPage <= 0) return;
+          currentPage--;
+          AdminCore.withBusy(this, loadTelemetry, '加载中…').then(updatePagination, updatePagination);
         });
-        if (response.ok) {
-          currentPage = 0;
-          loadTelemetry();
-          loadStats();
-        }
-      } catch (error) {
-        console.error('Error clearing telemetry:', error);
-      }
-    }
 
-    // Load settings
-    async function loadSettings() {
-      try {
-        const response = await fetch('/api/settings', { credentials: 'include' });
-        if (!response.ok && response.status === 401) {
-          window.location.href = '/login';
-          return;
-        }
-        const settings = await response.json();
+        document.getElementById('next-btn').addEventListener('click', function () {
+          if (state.loading) return;
+          if ((currentPage + 1) * pageSize >= totalCount) return;
+          currentPage++;
+          AdminCore.withBusy(this, loadTelemetry, '加载中…').then(updatePagination, updatePagination);
+        });
 
-        if (settings.companyName) {
-          document.getElementById('header-logo-text').textContent = ' ' + settings.companyName + ' 管理后台';
-          document.title = settings.companyName + ' - 数据遥测';
-        }
+        document.getElementById('telemetry-status').addEventListener('change', renderTable);
 
-        // Logo 地址先过白名单再转义 —— 管理员可控的字段不能直接拼进 HTML。
-        const logoUrl = SafeHtml.escapeHtml(SafeHtml.safeImageUrl(settings.logo));
-        if (logoUrl) {
-          document.getElementById('header-logo-icon').outerHTML =
-            '<img src="' + logoUrl + '?t=' + Date.now() + '" alt="Logo" id="header-logo-icon" style="height:40px;width:auto;">';
+        document.getElementById('telemetry-keyword').addEventListener('input', function () {
+          if (searchTimer) clearTimeout(searchTimer);
+          searchTimer = setTimeout(renderTable, 250);
+        });
+
+        // 排序：事件数 / 时间
+        var sortableHeaders = document.querySelectorAll('#telemetry-table thead th[data-sort]');
+        for (var i = 0; i < sortableHeaders.length; i++) {
+          (function (th) {
+            var key = th.getAttribute('data-sort');
+            th.addEventListener('click', function () { applySort(key); });
+            th.addEventListener('keydown', function (event) {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                applySort(key);
+              }
+            });
+          })(sortableHeaders[i]);
         }
 
-        // 应用主题
-        if (settings.siteTheme) {
-          document.documentElement.setAttribute('data-theme', settings.siteTheme);
-        }
-      } catch (error) {
-        console.error('Error loading settings:', error);
-      }
-    }
+        // 表格内的事件委托：详情 / 删除 / 重试
+        document.getElementById('telemetry-table').addEventListener('click', function (event) {
+          var target = event.target;
+          if (!target.closest) return;
 
-    document.addEventListener('DOMContentLoaded', () => {
-      loadSettings();
-      loadStats();
-      loadTelemetry();
-    });
+          var retry = target.closest('[data-retry]');
+          if (retry) {
+            loadTelemetry();
+            return;
+          }
 
-    // Close modal on outside click
-    document.getElementById('detail-modal').addEventListener('click', function(e) {
-      if (e.target === this) {
-        closeDetail();
-      }
-    });
+          var detailBtn = target.closest('[data-detail]');
+          if (detailBtn) {
+            showDetail(detailBtn.getAttribute('data-detail'), detailBtn);
+            return;
+          }
+
+          var deleteBtn = target.closest('[data-delete]');
+          if (deleteBtn) {
+            deleteTelemetry(deleteBtn.getAttribute('data-delete'), deleteBtn);
+          }
+        });
+
+        // 弹窗：关闭按钮 / 点遮罩 / Esc
+        document.getElementById('detail-modal-close').addEventListener('click', closeDetailModal);
+        document.getElementById('detail-modal').addEventListener('click', function (event) {
+          if (event.target === this) closeDetailModal();
+        });
+        document.addEventListener('keydown', function (event) {
+          if (event.key !== 'Escape') return;
+          var modal = document.getElementById('detail-modal');
+          if (modal && !modal.hidden) closeDetailModal();
+        });
+
+        loadStats();
+        loadTelemetry();
+      });
+    })();
   </script>
-  <script src="/js/admin-theme.js" defer></script>
-  <script src="/js/lucide-icons.js"></script>
-  <script src="/js/admin-sidebar.js?v=20260622-2300" defer></script>
+  <script src="/js/admin-theme.js?v=20261222c" defer></script>
+  <script src="/js/lucide-icons.js?v=20261222c"></script>
+  <script src="/js/admin-sidebar.js?v=20261222c" defer></script>
 </body>
 </html>

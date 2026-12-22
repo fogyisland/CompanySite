@@ -35,18 +35,6 @@
     ).join('');
   }
 
-  // 分类名 → badge CSS class（admin list 用）
-  function getCategoryBadgeClass(category) {
-    const map = {
-      '企业产品': 'badge-enterprise-product',
-      '外站课程': 'badge-external-course',
-      '企业内训': 'badge-enterprise-internal',
-      'GitHub 仓库': 'badge-github-repo',
-      '开源产品': 'badge-open-source'
-    };
-    return map[category] || 'badge-neutral';
-  }
-
   // === 工具 ===
   function $(sel, scope) { return (scope || document).querySelector(sel); }
   function $$(sel, scope) { return Array.prototype.slice.call((scope || document).querySelectorAll(sel)); }
@@ -70,6 +58,43 @@
     }
     return window.SafeHtml.escapeHtml(text);
   }
+
+  /**
+   * 统一请求入口 —— 转发到 AdminCore.api（public/js/admin-core.js）。
+   *
+   * AdminCore.api 负责：自动带 cookie、401 跳登录页、非 2xx 抛 Error
+   * （message 取后端返回的 error 字段）、body 为对象时自动 JSON 序列化。
+   * AdminCore 缺失时直接抛错，不做「静默降级」。
+   */
+  function api(url, options) {
+    if (!window.AdminCore || typeof window.AdminCore.api !== 'function') {
+      throw new Error('AdminCore 未加载：请在宿主页面引入 /js/admin-core.js');
+    }
+    return window.AdminCore.api(url, options);
+  }
+
+  /** 按钮忙态（执行期间禁用按钮并显示进行中文案）。 */
+  function withBusy(button, task, busyText) {
+    if (window.AdminCore && typeof window.AdminCore.withBusy === 'function') {
+      return window.AdminCore.withBusy(button, task, busyText);
+    }
+    return task();
+  }
+
+  /**
+   * 富文本取值：写回后端前统一过净化器。
+   *
+   * 有 DOMPurify → 净化后的 HTML；没有 → 保持原样（此时若用 escapeHtml 兜底，
+   * 存进库的就是被转义过的文本，编辑器里会出现 &lt;p&gt; 这类字面量）。
+   */
+  function readRichText(el) {
+    const raw = el ? (el.innerHTML || '') : '';
+    if (window.DOMPurify && typeof window.DOMPurify.sanitize === 'function') {
+      return window.DOMPurify.sanitize(raw);
+    }
+    return raw;
+  }
+
   function formatFileSize(bytes) {
     if (bytes < 1024) return bytes + ' B';
     if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
@@ -88,6 +113,14 @@
       monthlyPrice: 0,
       yearlyPrice: 0,
       courseLinks: [],
+      // 既有课程链接是否读到了。
+      // 后台接口 GET /api/admin/products/:id 目前不返回 courseLinks（字段只在
+      // db.getProductWithLinks 里有），读不到时**不能**把空数组提交回去：
+      // 后端 PUT 会先 DELETE 掉 product_links 的全部行再插入，
+      // 提交空数组等于把管理员之前配好的课程链接全清掉。
+      courseLinksLoaded: false,
+      // 本次编辑是否动过课程链接（用于保存时给出明确提示）
+      courseLinksDirty: false,
       repoUrls: [],
       // 事件监听器（destroy 时解绑）
       listeners: []
@@ -134,7 +167,7 @@
       name: $('#name', root).value,
       shortName: $('#shortName', root).value,
       category: category,
-      description: $('#description', root).innerHTML,
+      description: readRichText($('#description', root)),
       version: $('#version', root).value,
       platform: $('#platform', root).value,
       icon: $('#icon', root).value,
@@ -146,15 +179,32 @@
       isSharedCode: isSharedCodeEl ? isSharedCodeEl.checked : false
     };
 
+    // detail_page（产品详情页路径）不在表单里，但后端 db.updateProduct 是
+    // 「全列覆盖」写法：SQL 里 detail_page=? 一律参与更新，
+    // 传 undefined 会被 mysql2 当成 NULL → 详情页路径被清空。
+    // 所以编辑已有产品时必须把读回来的原值原样带回请求体。
+    data.detailPage = state.currentProduct
+      ? (state.currentProduct.detailPage || '')
+      : '';
+
     if (isCourse) {
       // 课程型：跳过价格/下载字段，提交链接列表
       data.price = 0;
       data.pricingTiers = null;
       data.downloadUrl = '';
       data.externalLink = false;
-      data.courseLinks = state.courseLinks
-        .filter(l => l.platform && l.url)
-        .map(l => ({ platform: l.platform, url: l.url }));
+      if (state.currentProduct && state.currentProduct.isCourse && !state.courseLinksLoaded) {
+        // 既有链接没读到（后台接口不返回该字段）→ 干脆不提交 courseLinks：
+        // 后端 updates.courseLinks 保持 undefined，不会调用 setProductLinks，
+        // product_links 表原样保留。若提交空数组反而会把链接全删掉。
+        // 注意判断用的是**原产品**的类型：把普通产品改成课程型时，
+        // 表单里的链接就是本次要保存的，仍然要提交。
+        delete data.courseLinks;
+      } else {
+        data.courseLinks = state.courseLinks
+          .filter(l => l.platform && l.url)
+          .map(l => ({ platform: l.platform, url: l.url }));
+      }
     } else if (data.isSharedCode || isOpenSource) {
       // 开源产品：无价格，提交仓库地址数组
       data.price = 0;
@@ -188,16 +238,18 @@
     return data;
   }
 
-  // === Toast 防御：toast.js 加载失败（浏览器缓存老 admin-product.html 无 script）时
-  //     任何 Toast.xxx 调用都会 throw ReferenceError，async 异常被吞没 → "没反应"
-  //     这里把 Toast 包成 safe 调用，fallback 到 alert + console.error
+  // === Toast 防御：toast.js 加载失败时任何 Toast.xxx 调用都会 throw ReferenceError，
+  //     async 异常被吞没 → 「没反应」。这里统一走 AdminCore.toast（缺失时退化为 console）===
   function safeToast(type, msg) {
+    if (window.AdminCore && typeof window.AdminCore.toast === 'function') {
+      window.AdminCore.toast(msg, type);
+      return;
+    }
     if (window.Toast && typeof window.Toast[type] === 'function') {
       window.Toast[type](msg);
-    } else {
-      console.error('[ProductForm] Toast.' + type + '(' + JSON.stringify(msg) + ') — Toast 未加载，请强刷（Ctrl+Shift+R）');
-      try { alert(msg); } catch (_) {}
+      return;
     }
+    console.error('[ProductForm] ' + type + '(' + JSON.stringify(msg) + ') — Toast / AdminCore 未加载');
   }
 
   // === 提交 ===
@@ -234,38 +286,29 @@
 
     const payload = buildPayload(root, state);
     const url = state.currentProduct
-      ? '/api/products/' + state.currentProduct.id
+      ? '/api/products/' + encodeURIComponent(state.currentProduct.id)
       : '/api/products';
     const method = state.currentProduct ? 'PUT' : 'POST';
     const submitBtn = $('#submit-btn', root);
-    if (submitBtn) submitBtn.disabled = true;
 
-    try {
-      const response = await fetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-        credentials: 'include'
-      });
+    // 课程型产品：既有链接没读到时，本次编辑的链接不会被提交（避免清空库里已有链接）。
+    // 这里明确告诉管理员，而不是让他以为链接已经保存成功。
+    const wasCourse = state.currentProduct && (state.currentProduct.isCourse === true || state.currentProduct.isCourse === 1);
+    if (wasCourse && !state.courseLinksLoaded && state.courseLinksDirty) {
+      safeToast('warn', '后台接口未返回该产品的课程链接，本次保存已跳过课程链接更新（原有链接保持不变）');
+    }
 
-      if (response.ok) {
-        const saved = await response.json();
+    await withBusy(submitBtn, async () => {
+      try {
+        const saved = await api(url, { method, body: payload });
         if (opts.onSaved) opts.onSaved(saved);
         safeToast('success', state.currentProduct ? '产品更新成功' : '产品添加成功');
-      } else {
-        let errMsg = '保存失败';
-        try {
-          const errBody = await response.json();
-          if (errBody && errBody.error) errMsg = '保存失败：' + errBody.error;
-        } catch (_) {}
-        safeToast('error', errMsg);
+      } catch (err) {
+        console.error('Save error:', err);
+        if (err && err.isAuthError) return;
+        safeToast('error', '保存失败：' + ((err && err.message) || '未知错误'));
       }
-    } catch (err) {
-      console.error('Save error:', err);
-      safeToast('error', '保存失败：网络错误');
-    } finally {
-      if (submitBtn) submitBtn.disabled = false;
-    }
+    }, '保存中...');
   }
 
   // === 课程型模式切换 ===
@@ -305,8 +348,18 @@
   function renderCourseLinks(root, state) {
     const list = $('#course-links-list', root);
     if (!list) return;
+    const wasCourse = !!(state.currentProduct &&
+      (state.currentProduct.isCourse === true || state.currentProduct.isCourse === 1));
     if (state.courseLinks.length === 0) {
-      list.innerHTML = '<p style="color:var(--text-light);font-size:13px;padding:12px 0;">点击下方"+ 添加链接"按钮添加课程链接</p>';
+      if (wasCourse && !state.courseLinksLoaded) {
+        // 读不到既有链接：明确说明「保存不会动链接」，而不是显示一个空列表让人以为链接没了
+        list.innerHTML = '<div class="info-box">' +
+          '后台接口未返回该产品的课程链接（product_links 字段缺失），' +
+          '为避免清空已有链接，本次保存不会改动课程链接。' +
+        '</div>';
+        return;
+      }
+      list.innerHTML = '<p class="field-hint">点击下方“+ 添加链接”按钮添加课程链接</p>';
       return;
     }
     list.innerHTML = state.courseLinks.map((link, i) => {
@@ -319,18 +372,20 @@
         '<input type="text" class="course-link-platform-custom" data-action="custom" placeholder="自定义标签"' +
           (isCustom ? '' : ' hidden') + ' value="' + escHtml(customValue) + '">' +
         '<input type="url" class="course-link-url" data-action="url" placeholder="https://..." value="' + escHtml(link.url) + '">' +
-        '<button type="button" class="btn-remove-course-link" data-action="remove">×</button>' +
+        '<button type="button" class="btn-remove-course-link" data-action="remove" aria-label="删除该课程链接">×</button>' +
       '</div>';
     }).join('');
   }
 
   function addCourseLink(root, state) {
     state.courseLinks.push({ platform: 'bilibili', url: '' });
+    state.courseLinksDirty = true;
     renderCourseLinks(root, state);
   }
 
   function removeCourseLink(root, state, index) {
     state.courseLinks.splice(index, 1);
+    state.courseLinksDirty = true;
     renderCourseLinks(root, state);
   }
 
@@ -438,6 +493,7 @@
   function updateCourseLinkField(root, state, index, field, value) {
     if (state.courseLinks[index]) {
       state.courseLinks[index][field] = value;
+      state.courseLinksDirty = true;
     }
   }
 
@@ -516,8 +572,7 @@
     }
     try {
       // 用后台接口：草稿产品（前台不可见）也要能在后台打开编辑
-      const response = await fetch('/api/admin/products/' + opts.productId, { credentials: 'include' });
-      const product = await response.json();
+      const product = await api('/api/admin/products/' + encodeURIComponent(opts.productId));
       state.currentProduct = product;
 
       $('#product-id', root).value = product.id;
@@ -570,9 +625,15 @@
         toggleSubscription(root);
       }
 
-      // 课程型加载
+      // 课程型加载。
+      // courseLinks 是接口约定的字段名（db.getProductWithLinks 的输出），
+      // 但后台详情接口目前不返回它 —— 读不到时置 courseLinksLoaded=false，
+      // 保存时就不会把空数组提交回去（否则会清空 product_links 表）。
       if (product.isCourse === true || product.isCourse === 1) {
-        state.courseLinks = Array.isArray(product.courseLinks) ? product.courseLinks : [];
+        state.courseLinksLoaded = Array.isArray(product.courseLinks);
+        state.courseLinks = state.courseLinksLoaded
+          ? product.courseLinks.map(l => ({ platform: l.platform, url: l.url }))
+          : [];
         $('#isCourse', root).checked = true;
         toggleCourse(root, state, { preserveLinks: true });
         renderCourseLinks(root, state);
@@ -591,7 +652,8 @@
       toggleSharedCode(root, state);
     } catch (err) {
       console.error('Load product error:', err);
-      Toast.error('加载产品失败');
+      if (err && err.isAuthError) return;
+      safeToast('error', '加载产品失败：' + ((err && err.message) || '未知错误'));
     }
   }
 
@@ -613,26 +675,17 @@
     const formData = new FormData();
     formData.append('software', file);
     try {
-      const response = await fetch('/api/upload-software', {
-        method: 'POST',
-        body: formData,
-        credentials: 'include'
-      });
-      if (response.ok) {
-        const data = await response.json();
-        state.currentSoftwareFile = data;
-        $('#downloadUrl', root).value = data.path;
-        $('#software-file-name', root).textContent = data.originalName;
-        $('#software-file-size', root).textContent = formatFileSize(data.size);
-        $('#software-upload-placeholder', root).hidden = true;
-        $('#software-info', root).hidden = false;
-        $('#software-upload-section', root).classList.add('has-file');
-      } else {
-        Toast.error('文件上传失败');
-      }
+      const data = await api('/api/upload-software', { method: 'POST', body: formData });
+      state.currentSoftwareFile = data;
+      $('#downloadUrl', root).value = data.path;
+      $('#software-file-name', root).textContent = data.originalName;
+      $('#software-file-size', root).textContent = formatFileSize(data.size);
+      $('#software-upload-placeholder', root).hidden = true;
+      $('#software-info', root).hidden = false;
+      $('#software-upload-section', root).classList.add('has-file');
     } catch (err) {
       console.error('Software upload error:', err);
-      Toast.error('文件上传失败');
+      safeToast('error', '文件上传失败：' + ((err && err.message) || '未知错误'));
     }
   }
 
@@ -640,11 +693,13 @@
     // 注：state 由 init 时绑定到闭包
     const state = root._productFormState;
     if (state && state.currentSoftwareFile) {
-      fetch('/api/upload-software', {
+      // 删除失败要报错：否则物理文件还留在磁盘上，界面上却显示「已删除」
+      api('/api/upload-software', {
         method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ filename: state.currentSoftwareFile.filename }),
-        credentials: 'include'
+        body: { filename: state.currentSoftwareFile.filename }
+      }).catch(function(err) {
+        console.error('删除安装包失败:', err);
+        safeToast('error', '删除安装包失败：' + ((err && err.message) || '未知错误'));
       });
     }
     if (state) state.currentSoftwareFile = null;
@@ -660,35 +715,27 @@
     const formData = new FormData();
     formData.append('image', file);
     try {
-      const response = await fetch('/api/upload-product-image', {
-        method: 'POST',
-        body: formData,
-        credentials: 'include'
-      });
-      if (response.ok) {
-        const data = await response.json();
-        state.currentProductImage = { filename: data.filename, path: data.path };
-        $('#productImage', root).value = data.path;
-        $('#product-image-display', root).src = data.path;
-        $('#product-image-upload-placeholder', root).hidden = true;
-        $('#product-image-preview', root).hidden = false;
-      } else {
-        Toast.error('图片上传失败');
-      }
+      const data = await api('/api/upload-product-image', { method: 'POST', body: formData });
+      state.currentProductImage = { filename: data.filename, path: data.path };
+      $('#productImage', root).value = data.path;
+      $('#product-image-display', root).src = data.path;
+      $('#product-image-upload-placeholder', root).hidden = true;
+      $('#product-image-preview', root).hidden = false;
     } catch (err) {
       console.error('Image upload error:', err);
-      Toast.error('图片上传失败');
+      safeToast('error', '图片上传失败：' + ((err && err.message) || '未知错误'));
     }
   }
 
   function removeProductImage(root) {
     const state = root._productFormState;
     if (state && state.currentProductImage) {
-      fetch('/api/upload-product-image', {
+      api('/api/upload-product-image', {
         method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ filename: state.currentProductImage.filename }),
-        credentials: 'include'
+        body: { filename: state.currentProductImage.filename }
+      }).catch(function(err) {
+        console.error('删除产品图片失败:', err);
+        safeToast('error', '删除产品图片失败：' + ((err && err.message) || '未知错误'));
       });
     }
     if (state) state.currentProductImage = null;
@@ -709,24 +756,16 @@
     const formData = new FormData();
     formData.append('image', file);
     try {
-      const response = await fetch('/api/upload-product-image', {
-        method: 'POST',
-        body: formData,
-        credentials: 'include'
-      });
-      if (response.ok) {
-        const data = await response.json();
-        const img = document.createElement('img');
-        img.src = data.path;
-        img.style.maxWidth = '100%';
-        $('#description', root).appendChild(img);
-        $('#description', root).focus();
-      } else {
-        Toast.error('图片上传失败');
-      }
+      const data = await api('/api/upload-product-image', { method: 'POST', body: formData });
+      const img = document.createElement('img');
+      img.src = data.path;
+      img.alt = '';
+      img.style.maxWidth = '100%';
+      $('#description', root).appendChild(img);
+      $('#description', root).focus();
     } catch (err) {
       console.error('Rich image upload error:', err);
-      Toast.error('图片上传失败');
+      safeToast('error', '图片上传失败：' + ((err && err.message) || '未知错误'));
     }
   }
 
@@ -735,38 +774,35 @@
     const descEl = $('#description', root);
     const category = $('#category', root).value;
     if (!category) {
-      Toast.warn('请先选择产品分类，AI 才能按分类维度优化');
+      safeToast('warn', '请先选择产品分类，AI 才能按分类维度优化');
       $('#category', root).focus();
       return;
     }
     const currentHtml = descEl.innerHTML;
     const currentText = descEl.innerText || currentHtml;
     if (!currentText.trim()) {
-      Toast.warn('请先输入产品描述');
+      safeToast('warn', '请先输入产品描述');
       descEl.focus();
       return;
     }
     const btn = $('#ai-optimize-btn', root);
     if (btn) { btn.disabled = true; btn.textContent = 'AI 优化中…'; }
     try {
-      const response = await fetch('/api/ai/generate', {
+      const data = await api('/api/ai/generate', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ text: currentHtml, type: 'product_description', category })
+        body: { text: currentHtml, type: 'product_description', category }
       });
-      const data = await response.json();
-      if (data.success) {
+      if (data && data.success) {
         // AI 返回的是 HTML 片段，但它是「模型输出」——prompt 里可以被间接影响，
         // 落进 DOM 前必须过净化器（没有 DOMPurify 时退化成纯文本）。
         SafeHtml.setSafeHtml(descEl, data.text);
-        Toast.success('AI 优化成功（按 ' + category + ' 维度）');
+        safeToast('success', 'AI 优化成功（按 ' + category + ' 维度）');
       } else {
-        Toast.error(data.error || 'AI 生成失败');
+        safeToast('error', (data && data.error) || 'AI 生成失败');
       }
     } catch (err) {
       console.error('AI error:', err);
-      Toast.error('AI 生成失败：网络错误');
+      safeToast('error', 'AI 生成失败：' + ((err && err.message) || '网络错误'));
     } finally {
       if (btn) { btn.disabled = false; btn.textContent = 'AI优化描述'; }
     }
@@ -776,31 +812,7 @@
   function parseFeatures(root, state) {
     const input = $('#features-input', root).value;
     state.productFeatures = input.split('\n').map(function(f) { return f.trim(); }).filter(function(f) { return f.length > 0; });
-    Toast.info('已解析 ' + state.productFeatures.length + ' 个功能特点');
-  }
-
-  // === 加载站点 settings (logo / 主题) ===
-  async function loadSettings() {
-    try {
-      const response = await fetch('/api/settings', { credentials: 'include' });
-      const settings = await response.json();
-      if (settings.siteTheme) {
-        document.documentElement.setAttribute('data-theme', settings.siteTheme);
-      }
-      const logoEl = document.getElementById('header-logo-icon');
-      // Logo 地址先过白名单再转义 —— 管理员可控的字段不能直接拼进 HTML。
-      const logoUrl = SafeHtml.escapeHtml(SafeHtml.safeImageUrl(settings.logo));
-      if (logoEl && logoUrl) {
-        logoEl.outerHTML = '<img src="' + logoUrl + '?t=' + Date.now() +
-          '" alt="Logo" id="header-logo-icon" style="height:40px;width:auto;">';
-      }
-      const logoText = document.getElementById('header-logo-text');
-      if (logoText && settings.companyName) {
-        logoText.textContent = ' ' + settings.companyName + ' 管理后台';
-      }
-    } catch (err) {
-      console.error('Settings load error:', err);
-    }
+    safeToast('info', '已解析 ' + state.productFeatures.length + ' 个功能特点');
   }
 
   // === 主入口 ===
@@ -1015,10 +1027,13 @@
     // 提交
     state.listeners.push(bind(root, '#product-form', 'submit', function(e) {
       e.preventDefault();
-      submitForm(root, state, opts);
+      submitForm(root, state, opts).catch(function(err) {
+        console.error('提交失败:', err);
+        safeToast('error', '提交失败：' + ((err && err.message) || '未知错误'));
+      });
     }));
 
-    // 取消（modal 模式下点取消调 onCancel，全页模式跳 /admin-product）
+    // 取消（modal 模式下点取消调 onCancel，全页模式跳 /admin/product）
     const cancelBtn = $('#cancel-btn', root);
     if (cancelBtn) {
       state.listeners.push(bind(root, '#cancel-btn', 'click', function(e) {
@@ -1031,7 +1046,9 @@
     }
 
     // 2. 加载数据
-    loadSettings();
+    // 注意：这里不再调 loadSettings() —— 品牌信息由 admin-sidebar.js 统一处理
+    // （AdminCore.applyBranding），后台主题由 /js/admin-theme.js 唯一负责；
+    // 页面再写 data-theme 会把后台主题覆盖掉。
     if (opts.mode === 'edit' && opts.productId) {
       loadProduct(root, state, opts).then(function() {
         updateCategoryOptions(root, !!state.currentProduct?.isCourse);
@@ -1040,6 +1057,8 @@
       // 新建模式：默认软件型分类
       updateCategoryOptions(root, false);
       toggleOpenSource(root, state);
+      // 新建时课程链接由表单独占，整份列表都是本次新增的
+      state.courseLinksLoaded = true;
     }
 
     return {

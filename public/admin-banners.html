@@ -7,31 +7,41 @@
   <link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/themes/theme-variables.css">
-  <link rel="stylesheet" href="/css/pages/admin.css?v=20260623-1503">
-  <link rel="stylesheet" href="/css/admin-theme.css?v=20260623-1503">
-  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20260622-1700">
+  <link rel="stylesheet" href="/css/pages/admin.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-theme.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20261222b">
   <!-- 安全渲染工具：转义 / 地址白名单的唯一事实来源（public/js/safe-html.js） -->
-  <script src="/js/safe-html.js?v=1"></script>
+  <script src="/js/safe-html.js?v=20261222c"></script>
+  <script src="/js/toast.js?v=20261222c"></script>
+  <script src="/js/admin-core.js?v=20261222c"></script>
 </head>
 <body>
   <div class="admin-layout">
     <main class="admin-main">
-    <h1 style="font-size: 24px; margin-bottom: 10px;">横条管理</h1>
-    <p style="color: var(--text-light); margin-bottom: 30px;">管理首页展示的横条广告，可上传图片和设置标题描述</p>
+      <div class="page-header">
+        <h1>横条管理</h1>
+      </div>
+      <p class="page-desc">
+        管理首页中部轮播的内容：第 1~4 条依次对应四个版式（左图右文 / 全景悬浮 / 双图拼贴 / 视窗预览），
+        只替换每条的标题、描述与图片；版式结构由前端固定，不在这里调整。
+      </p>
 
-    <div class="message" id="message"></div>
+      <div class="message" id="message"></div>
 
-    <div class="banner-list" id="banner-list">
-      <!-- Banners will be loaded here -->
-    </div>
+      <div class="banner-list" id="banner-list">
+        <div class="loading-state">加载中...</div>
+      </div>
 
-    <button class="add-banner-btn" onclick="addBanner()">+ 添加横条</button>
-  </main></div>
+      <button type="button" class="add-banner-btn" id="add-banner-btn">+ 添加横条</button>
+    </main>
+  </div>
 
-  <input type="file" id="banner-upload-input" accept="image/*">
+  <input type="file" id="banner-upload-input" accept="image/*" hidden>
 
   <script>
     let banners = [];
+    /** 当前正在上传图片的那一条（-1 表示没有）。 */
+    let currentEditIndex = -1;
 
     // 转义统一走 SafeHtml（public/js/safe-html.js）。
     // 横条的标题、描述、图片地址都会渲染到前台页面，必须转义 / 过滤后再拼进 HTML。
@@ -43,47 +53,35 @@
     function bannerImageTag(imageUrl) {
       const url = SafeHtml.safeImageUrl(imageUrl);
       if (!url) return '<span class="placeholder">暂无图片</span>';
-      return '<img src="' + escapeHtml(url) + '?t=' + Date.now() + '" alt="Banner">';
+      return '<img src="' + escapeHtml(url) + '?t=' + Date.now() + '" alt="横条配图">';
     }
 
-    // 加载设置
-    async function loadSettings() {
-      try {
-        const response = await fetch('/api/settings', { credentials: 'include' });
-        if (!response.ok && response.status === 401) {
-          window.location.href = '/login';
-          return;
-        }
-        const settings = await response.json();
+    /** 列表三态：加载中 / 空 / 错误（带重试）。 */
+    function setBannerHtml(html) {
+      document.getElementById('banner-list').innerHTML = html;
+    }
 
-        if (settings.companyName) {
-          document.getElementById('header-logo-text').textContent = ' ' + settings.companyName + ' 管理后台';
-          document.title = settings.companyName + ' - 横条管理';
-        }
+    function renderLoadingState() {
+      setBannerHtml('<div class="loading-state">加载中...</div>');
+    }
 
-        const logoUrl = SafeHtml.safeImageUrl(settings.logo);
-        if (logoUrl) {
-          document.getElementById('header-logo-icon').outerHTML =
-            '<img src="' + escapeHtml(logoUrl) + '?t=' + Date.now() + '" alt="Logo" id="header-logo-icon" style="height:40px;width:auto;">';
-        }
-
-        // 应用主题
-        if (settings.siteTheme) {
-          document.documentElement.setAttribute('data-theme', settings.siteTheme);
-        }
-      } catch (error) {
-        console.error('Error loading settings:', error);
-      }
+    function renderErrorState(message) {
+      setBannerHtml(
+        '<div class="empty-state error">横条加载失败：' + escapeHtml(message || '未知错误') +
+        '<div><button type="button" class="btn btn-secondary btn-sm" data-action="reload">重试</button></div></div>'
+      );
     }
 
     async function loadBanners() {
+      renderLoadingState();
       try {
-        const response = await fetch('/api/settings', { credentials: 'include' });
-        const settings = await response.json();
-        banners = settings.banners || [];
+        const settings = await AdminCore.api('/api/settings');
+        banners = (settings && Array.isArray(settings.banners)) ? settings.banners : [];
         renderBanners();
       } catch (error) {
-        console.error('Error loading banners:', error);
+        console.error('加载横条失败:', error);
+        if (error && error.isAuthError) return;
+        renderErrorState(error && error.message);
         showMessage('加载横条失败', 'error');
       }
     }
@@ -91,116 +89,128 @@
     function renderBanners() {
       const list = document.getElementById('banner-list');
 
-      if (banners.length === 0) {
-        list.innerHTML = '<p style="color: var(--text-light); text-align: center; padding: 40px;">暂无横条，点击下方按钮添加</p>';
+      if (!banners || banners.length === 0) {
+        setBannerHtml('<div class="empty-state">暂无横条，点击下方「+ 添加横条」添加</div>');
         return;
       }
 
-      list.innerHTML = banners.map((banner, index) => `
-        <div class="banner-item" data-index="${index}">
-          <div class="banner-preview" id="preview-${index}">
-            ${bannerImageTag(banner.image)}
-          </div>
-          <div class="banner-form">
-            <div class="form-group">
-              <label>标题</label>
-              <input type="text" id="title-${index}" value="${escapeHtml(banner.title || '')}" placeholder="输入横条标题">
-            </div>
-            <div class="form-group">
-              <label>描述</label>
-              <textarea id="desc-${index}" placeholder="输入横条描述">${escapeHtml(banner.description || '')}</textarea>
-            </div>
-            <div class="banner-actions">
-              <button class="btn-upload" onclick="document.getElementById('banner-upload-input').click(); currentEditIndex=${index};">上传图片</button>
-              <button class="btn btn-primary" onclick="saveBanner(${index})">保存</button>
-              <button class="btn-remove" onclick="removeBanner(${index})">删除</button>
-            </div>
-          </div>
-        </div>
-      `).join('');
+      setBannerHtml(banners.map((banner, index) => {
+        const idx = escapeHtml(index);
+        return (
+          '<div class="banner-item" data-index="' + idx + '">' +
+            '<div class="banner-preview" data-role="preview">' + bannerImageTag(banner.image) + '</div>' +
+            '<div class="banner-form">' +
+              '<div class="form-group">' +
+                '<label for="banner-title-' + idx + '">标题</label>' +
+                '<input type="text" id="banner-title-' + idx + '" data-field="title" value="' +
+                  escapeHtml(banner.title || '') + '" placeholder="输入横条标题">' +
+              '</div>' +
+              '<div class="form-group">' +
+                '<label for="banner-desc-' + idx + '">描述</label>' +
+                '<textarea id="banner-desc-' + idx + '" data-field="description" placeholder="输入横条描述">' +
+                  escapeHtml(banner.description || '') + '</textarea>' +
+              '</div>' +
+              '<div class="banner-actions">' +
+                '<button type="button" class="btn-upload" data-action="upload" data-index="' + idx + '">上传图片</button>' +
+                '<button type="button" class="btn btn-primary" data-action="save" data-index="' + idx + '">保存</button>' +
+                '<button type="button" class="btn-remove" data-action="remove" data-index="' + idx + '">删除</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>'
+        );
+      }).join(''));
     }
-
-    let currentEditIndex = -1;
 
     async function uploadBannerImage(file) {
       const formData = new FormData();
       formData.append('banner', file);
-
       try {
-        const response = await fetch('/api/upload-banner', {
-          method: 'POST',
-          body: formData,
-          credentials: 'include'
-        });
-
-        if (response.ok) {
-          const data = await response.json();
-          return data.path;
-        }
-        return null;
+        const data = await AdminCore.api('/api/upload-banner', { method: 'POST', body: formData });
+        return data && data.path ? data.path : null;
       } catch (error) {
-        console.error('Error uploading banner:', error);
+        console.error('上传横条图片失败:', error);
+        AdminCore.toast('图片上传失败：' + ((error && error.message) || '未知错误'), 'error');
         return null;
       }
     }
 
     document.getElementById('banner-upload-input').addEventListener('change', async (e) => {
       const file = e.target.files[0];
-      if (!file || currentEditIndex < 0) return;
+      const index = currentEditIndex;
+      e.target.value = '';
+      if (!file || index < 0) return;
 
       const imagePath = await uploadBannerImage(file);
-      if (imagePath) {
-        banners[currentEditIndex].image = imagePath;
-        document.getElementById('preview-' + currentEditIndex).innerHTML = bannerImageTag(imagePath);
-      }
-      e.target.value = '';
+      if (!imagePath) return;
+      banners[index].image = imagePath;
+      const row = document.querySelector('#banner-list .banner-item[data-index="' + index + '"]');
+      const preview = row ? row.querySelector('[data-role="preview"]') : null;
+      if (preview) preview.innerHTML = bannerImageTag(imagePath);
     });
 
-    function addBanner() {
+    document.getElementById('add-banner-btn').addEventListener('click', function() {
       banners.push({ title: '', description: '', image: '' });
       renderBanners();
-    }
+    });
 
-    function saveBanner(index) {
-      const title = document.getElementById('title-' + index).value;
-      const description = document.getElementById('desc-' + index).value;
+    // 列表按钮统一走事件委托：renderBanners 只拼 data-* 属性，不拼 onclick。
+    document.getElementById('banner-list').addEventListener('click', function(e) {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      const action = btn.dataset.action;
+      if (action === 'reload') {
+        loadBanners();
+        return;
+      }
+      const index = parseInt(btn.dataset.index, 10);
+      if (action === 'upload') {
+        currentEditIndex = index;
+        document.getElementById('banner-upload-input').click();
+        return;
+      }
+      if (action === 'save') {
+        saveBanner(index, btn);
+        return;
+      }
+      if (action === 'remove') {
+        removeBanner(index);
+      }
+    });
 
-      banners[index].title = title;
-      banners[index].description = description;
+    function saveBanner(index, button) {
+      const row = document.querySelector('#banner-list .banner-item[data-index="' + index + '"]');
+      if (!row) return;
+      const titleInput = row.querySelector('[data-field="title"]');
+      const descInput = row.querySelector('[data-field="description"]');
+      banners[index].title = titleInput ? titleInput.value : '';
+      banners[index].description = descInput ? descInput.value : '';
 
-      saveBanners();
+      AdminCore.withBusy(button, function() {
+        return saveBanners();
+      }, '保存中...');
     }
 
     function removeBanner(index) {
       if (!confirm('确定要删除此横条吗？')) return;
 
-      const imagePath = banners[index].image;
-      if (imagePath && imagePath.startsWith('/uploads/')) {
-        // 图片会在下次上传时被覆盖，这里不删除物理文件
-      }
-
+      // 图片物理文件不在这里删除（下次上传会覆盖），只从列表里移除
       banners.splice(index, 1);
       saveBanners();
     }
 
     async function saveBanners() {
       try {
-        const response = await fetch('/api/banners', {
+        await AdminCore.api('/api/banners', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ banners }),
-          credentials: 'include'
+          body: { banners: banners }
         });
-
-        if (response.ok) {
-          showMessage('保存成功', 'success');
-          renderBanners();
-        } else {
-          showMessage('保存失败', 'error');
-        }
+        showMessage('保存成功', 'success');
+        renderBanners();
       } catch (error) {
-        console.error('Error saving banners:', error);
-        showMessage('保存失败', 'error');
+        console.error('保存横条失败:', error);
+        if (error && error.isAuthError) return;
+        showMessage('保存失败：' + ((error && error.message) || '未知错误'), 'error');
+        AdminCore.toast('保存失败：' + ((error && error.message) || '未知错误'), 'error');
       }
     }
 
@@ -213,37 +223,13 @@
       }, 3000);
     }
 
-    // 侧边栏子菜单切换
-    function toggleSidebarSubmenu(link) {
-      const submenu = link.nextElementSibling;
-      if (submenu && submenu.classList.contains('sidebar-submenu')) {
-        submenu.classList.toggle('open');
-        link.classList.toggle('open');
-      }
-    }
-
-    // 高亮当前页面
-    const currentPath = window.location.pathname;
-    document.querySelectorAll('.sidebar-nav a').forEach(link => {
-      const href = link.getAttribute('href');
-      if (href === currentPath || href === currentPath + '/') {
-        link.classList.add('active');
-        const submenu = link.closest('.sidebar-submenu');
-        if (submenu) {
-          submenu.classList.add('open');
-          const parentLink = submenu.previousElementSibling;
-          if (parentLink) parentLink.classList.add('open');
-        }
-      }
-    });
-
-    document.addEventListener('DOMContentLoaded', () => {
-      loadSettings();
+    // Init
+    document.addEventListener('DOMContentLoaded', function() {
       loadBanners();
     });
   </script>
-  <script src="/js/admin-theme.js" defer></script>
-  <script src="/js/lucide-icons.js"></script>
-  <script src="/js/admin-sidebar.js?v=20260622-2300" defer></script>
+  <script src="/js/admin-theme.js?v=20261222c" defer></script>
+  <script src="/js/lucide-icons.js?v=20261222c"></script>
+  <script src="/js/admin-sidebar.js?v=20261222c" defer></script>
 </body>
 </html>

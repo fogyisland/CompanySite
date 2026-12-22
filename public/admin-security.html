@@ -7,36 +7,46 @@
   <link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/themes/theme-variables.css">
-  <link rel="stylesheet" href="/css/pages/admin.css?v=20260623-1503">
-  <link rel="stylesheet" href="/css/admin-theme.css?v=20260623-1503">
-  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20260622-1700">
+  <link rel="stylesheet" href="/css/pages/admin.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-theme.css?v=20261222b">
+  <link rel="stylesheet" href="/css/admin-sidebar.css?v=20261222b">
   <!-- 安全渲染工具：转义 / 地址白名单的唯一事实来源（public/js/safe-html.js） -->
-  <script src="/js/safe-html.js?v=1"></script>
+  <script src="/js/safe-html.js?v=20261222c"></script>
+  <script src="/js/toast.js?v=20261222c"></script>
+  <script src="/js/admin-core.js?v=20261222c"></script>
 </head>
 <body>
   <div class="admin-layout">
     <main class="admin-main settings-page">
-      <h1 class="page-title">安全设置</h1>
-      <p class="page-desc">管理系统安全设置、登录日志和IP封禁</p>
+      <div class="page-header">
+        <div>
+          <h1>安全设置</h1>
+          <p class="page-desc">管理系统安全设置、登录日志和 IP 封禁</p>
+        </div>
+        <div class="admin-actions">
+          <a href="/admin" class="btn btn-back">&larr; 返回</a>
+        </div>
+      </div>
 
-      <div class="alert" id="message"></div>
+      <!-- 加载失败提示：.alert 默认隐藏，.alert-error 才显示 -->
+      <div class="alert" id="load-error" role="alert" aria-live="polite"></div>
 
       <!-- 统计 -->
       <div class="stats-grid">
         <div class="stat-box">
-          <div class="stat-num" id="blocked-count">0</div>
+          <div class="stat-num" id="blocked-count">-</div>
           <div class="stat-label">封禁IP</div>
         </div>
         <div class="stat-box">
-          <div class="stat-num" id="max-attempts-display">100</div>
+          <div class="stat-num" id="max-attempts-display">-</div>
           <div class="stat-label">封禁阈值</div>
         </div>
         <div class="stat-box">
-          <div class="stat-num" id="login-count">0</div>
+          <div class="stat-num" id="login-count">-</div>
           <div class="stat-label">登录日志</div>
         </div>
         <div class="stat-box">
-          <div class="stat-num" id="operation-count">0</div>
+          <div class="stat-num" id="operation-count">-</div>
           <div class="stat-label">操作日志</div>
         </div>
       </div>
@@ -46,17 +56,17 @@
         <div class="settings-group">
           <h3 class="settings-heading">登录限制</h3>
           <div class="field">
-            <label>封禁阈值（次）</label>
+            <label for="max-attempts">封禁阈值（次）</label>
             <input type="number" id="max-attempts" value="100" min="10" max="10000">
             <p class="field-hint">超过此次数后IP将被封禁</p>
           </div>
           <div class="field">
-            <label>严重警告阈值（次）</label>
+            <label for="critical-attempts">严重警告阈值（次）</label>
             <input type="number" id="critical-attempts" value="1000" min="100" max="100000">
             <p class="field-hint">超过此次数将触发安全告警</p>
           </div>
           <div class="field">
-            <label>封禁时长（分钟）</label>
+            <label for="lockout-duration">封禁时长（分钟）</label>
             <input type="number" id="lockout-duration" value="60" min="1" max="1440">
             <p class="field-hint">IP被封禁的持续时间</p>
           </div>
@@ -65,33 +75,35 @@
         <div class="settings-group">
           <h3 class="settings-heading">API 限流</h3>
           <div class="field">
-            <label style="display:flex;align-items:center;gap:8px;">
-              <input type="checkbox" id="api-rate-limit-enabled" checked style="width:auto;">
-              <span>启用 API 限流</span>
-            </label>
+            <div class="checkbox-field">
+              <input type="checkbox" id="api-rate-limit-enabled" checked>
+              <label for="api-rate-limit-enabled">启用 API 限流</label>
+            </div>
+            <p class="field-hint">限流不允许被整体关闭（防爆破降级），需要放宽时请调整窗口与最大请求数。</p>
           </div>
           <div class="field-row">
             <div class="field">
-              <label>时间窗口（毫秒）</label>
+              <label for="api-rate-window">时间窗口（毫秒）</label>
               <input type="number" id="api-rate-window" value="1000" min="100">
             </div>
             <div class="field">
-              <label>最大请求数</label>
+              <label for="api-rate-max">最大请求数</label>
               <input type="number" id="api-rate-max" value="100" min="10">
             </div>
           </div>
           <div class="field">
-            <label>封禁时长（毫秒）</label>
+            <label for="api-rate-block">封禁时长（毫秒）</label>
             <input type="number" id="api-rate-block" value="60000" min="1000">
           </div>
           <div class="field">
-            <label>IP 白名单（每行一个）</label>
+            <label for="api-rate-whitelist">IP 白名单（每行一个）</label>
             <textarea id="api-rate-whitelist" rows="3" placeholder="每行一个IP地址"></textarea>
+            <p class="field-hint">白名单内的 IP 不受 API 限流约束，最多 20 个；修改白名单需要二次确认。</p>
           </div>
         </div>
 
         <div class="form-actions-bar">
-          <button class="btn-primary" onclick="saveSecurityConfig()">保存设置</button>
+          <button type="button" class="btn btn-primary" id="btn-save-security" disabled>保存设置</button>
         </div>
       </div>
 
@@ -100,7 +112,7 @@
         <div class="settings-group">
           <h3 class="settings-heading">封禁IP列表</h3>
           <div class="blocked-list" id="blocked-list">
-            <p class="empty-text">暂无封禁记录</p>
+            <div class="empty-state">加载中...</div>
           </div>
         </div>
       </div>
@@ -109,239 +121,353 @@
       <div class="settings-card">
         <div class="settings-group">
           <h3 class="settings-heading">日志详情</h3>
-          <div class="log-tabs">
-            <button class="log-tab active" data-type="login" onclick="switchTab('login')">登录</button>
-            <button class="log-tab" data-type="operation" onclick="switchTab('operation')">操作</button>
+          <div class="log-tabs" role="tablist" aria-label="日志类型">
+            <button type="button" class="log-tab active" role="tab" id="tab-login"
+                    aria-controls="login-content" aria-selected="true" data-type="login">登录</button>
+            <button type="button" class="log-tab" role="tab" id="tab-operation"
+                    aria-controls="operation-content" aria-selected="false" tabindex="-1" data-type="operation">操作</button>
           </div>
 
-          <div class="log-content active" id="login-content">
+          <div class="log-content active" id="login-content" role="tabpanel" aria-labelledby="tab-login" tabindex="0">
             <div class="log-toolbar">
-              <select id="login-date-select" onchange="loadLog('login')"></select>
-              <button class="btn-secondary" onclick="loadLog('login')">刷新</button>
+              <label class="sr-only" for="login-date-select">登录日志日期</label>
+              <select id="login-date-select"></select>
+              <button type="button" class="btn btn-secondary" id="btn-refresh-login">刷新</button>
             </div>
             <div class="log-container" id="login-log-content">加载中...</div>
           </div>
 
-          <div class="log-content" id="operation-content">
+          <div class="log-content" id="operation-content" role="tabpanel" aria-labelledby="tab-operation" tabindex="0">
             <div class="log-toolbar">
-              <select id="operation-date-select" onchange="loadLog('operation')"></select>
-              <button class="btn-secondary" onclick="loadLog('operation')">刷新</button>
+              <label class="sr-only" for="operation-date-select">操作日志日期</label>
+              <select id="operation-date-select"></select>
+              <button type="button" class="btn btn-secondary" id="btn-refresh-operation">刷新</button>
             </div>
             <div class="log-container" id="operation-log-content">加载中...</div>
           </div>
         </div>
       </div>
-
-      <div class="form-actions-back">
-        <a href="/admin-product" class="link-back">← 返回</a>
-      </div>
     </main>
   </div>
 
   <script>
-    let securityConfig = {};
+    (function () {
+      'use strict';
 
-    async function loadSettings() {
-      try {
-        const response = await fetch('/api/settings', { credentials: 'include' });
-        if (!response.ok && response.status === 401) {
-          window.location.href = '/login';
-          return;
-        }
-        const settings = await response.json();
-        if (settings.companyName) {
-          document.getElementById('header-logo-text').textContent = ' ' + settings.companyName + ' 管理后台';
-          document.title = settings.companyName + ' - 安全设置';
-        }
-        // Logo 地址先过白名单再转义 —— 管理员可控的字段不能直接拼进 HTML。
-        const logoUrl = SafeHtml.escapeHtml(SafeHtml.safeImageUrl(settings.logo));
-        if (logoUrl) {
-          document.getElementById('header-logo-icon').outerHTML =
-            '<img src="' + logoUrl + '?t=' + Date.now() + '" alt="Logo" id="header-logo-icon" style="height:40px;width:auto;">';
-        }
-        if (settings.siteTheme) {
-          document.documentElement.setAttribute('data-theme', settings.siteTheme);
-        }
-      } catch (error) {
-        console.error('Error loading settings:', error);
+      const saveButton = document.getElementById('btn-save-security');
+
+      /** 转义统一走 SafeHtml（public/js/safe-html.js），那里是唯一事实来源。 */
+      function escapeHtml(text) {
+        return SafeHtml.escapeHtml(text);
       }
-    }
 
-    async function loadSecurityConfig() {
-      try {
-        const response = await fetch('/api/security/config', { credentials: 'include' });
-        if (!response.ok && response.status === 401) {
-          window.location.href = '/login';
-          return;
-        }
-        securityConfig = await response.json();
-        document.getElementById('max-attempts').value = securityConfig.maxAttempts;
-        document.getElementById('critical-attempts').value = securityConfig.criticalAttempts;
-        document.getElementById('lockout-duration').value = securityConfig.lockoutDuration / 60000;
-        document.getElementById('max-attempts-display').textContent = securityConfig.maxAttempts;
-        document.getElementById('critical-display').textContent = securityConfig.criticalAttempts;
-
-        const apiRateLimit = securityConfig.apiRateLimit || {};
-        document.getElementById('api-rate-limit-enabled').checked = apiRateLimit.enabled !== false;
-        document.getElementById('api-rate-window').value = apiRateLimit.windowMs || 1000;
-        document.getElementById('api-rate-max').value = apiRateLimit.maxRequests || 100;
-        document.getElementById('api-rate-block').value = apiRateLimit.blockDuration || 60000;
-        document.getElementById('api-rate-whitelist').value = (apiRateLimit.whitelist || []).join('\n');
-      } catch (error) {
-        console.error('Error loading security config:', error);
-      }
-    }
-
-    async function saveSecurityConfig() {
-      const whitelistText = document.getElementById('api-rate-whitelist').value;
-      const whitelist = whitelistText.split('\n').map(ip => ip.trim()).filter(ip => ip);
-      const data = {
-        maxAttempts: parseInt(document.getElementById('max-attempts').value),
-        criticalAttempts: parseInt(document.getElementById('critical-attempts').value),
-        lockoutDuration: parseInt(document.getElementById('lockout-duration').value) * 60000,
-        apiRateLimit: {
-          enabled: document.getElementById('api-rate-limit-enabled').checked,
-          windowMs: parseInt(document.getElementById('api-rate-window').value),
-          maxRequests: parseInt(document.getElementById('api-rate-max').value),
-          blockDuration: parseInt(document.getElementById('api-rate-block').value),
-          whitelist: whitelist
-        }
-      };
-      try {
-        const response = await fetch('/api/security/config', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(data),
-          credentials: 'include'
-        });
-        if (response.ok) {
-          showMessage('设置保存成功', 'success');
-          loadSecurityConfig();
-          loadBlockedIPs();
+      /** 渲染页面级错误条（.alert 默认隐藏，.alert-error 才显示）。 */
+      function setPageError(message) {
+        const box = document.getElementById('load-error');
+        if (!box) return;
+        if (message) {
+          box.className = 'alert alert-error';
+          box.textContent = message;
         } else {
-          showMessage('保存失败', 'error');
+          box.className = 'alert';
+          box.textContent = '';
         }
-      } catch (error) {
-        showMessage('保存失败', 'error');
       }
-    }
 
-    async function loadBlockedIPs() {
-      try {
-        const response = await fetch('/api/security/blocked', { credentials: 'include' });
-        const data = await response.json();
-        document.getElementById('blocked-count').textContent = data.blocked.length;
-        if (data.blocked.length === 0) {
-          document.getElementById('blocked-list').innerHTML = '<p class="empty-text">暂无封禁记录</p>';
-          return;
+      /** 逐字段赋值：元素不存在时静默跳过，不再抛 TypeError 把后面的字段全丢掉。 */
+      function setText(id, value) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.textContent = value;
+      }
+
+      function setInputValue(id, value) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.value = value;
+      }
+
+      function setChecked(id, checked) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.checked = !!checked;
+      }
+
+      /** 时间兜底：非法值不再渲染成 "Invalid Date"。 */
+      function formatTime(value) {
+        if (!value) return '-';
+        const date = new Date(value);
+        if (isNaN(date.getTime())) return '-';
+        return date.toLocaleString('zh-CN');
+      }
+
+      /**
+       * 加载安全配置。
+       *
+       * 注意：以前这里有一行 `document.getElementById('critical-display').textContent = ...`，
+       * 而页面上根本没有 id="critical-display" 的元素 —— 抛出的 TypeError 被 catch 吞掉，
+       * 导致后面的 API 限流 5 个字段（启用开关 / 窗口 / 最大请求 / 封禁时长 / IP 白名单）
+       * 永远停在 HTML 的硬编码默认值，服务端已保存的白名单从不回显，
+       * 保存时还会被默认值静默覆盖。逐字段赋值必须先校验元素存在。
+       */
+      async function loadSecurityConfig() {
+        try {
+          const config = await AdminCore.api('/api/security/config');
+
+          setInputValue('max-attempts', config.maxAttempts);
+          setInputValue('critical-attempts', config.criticalAttempts);
+          setInputValue('lockout-duration', Math.round((config.lockoutDuration || 0) / 60000));
+          setText('max-attempts-display', config.maxAttempts);
+
+          const apiRateLimit = config.apiRateLimit || {};
+          setChecked('api-rate-limit-enabled', apiRateLimit.enabled !== false);
+          setInputValue('api-rate-window', apiRateLimit.windowMs || 1000);
+          setInputValue('api-rate-max', apiRateLimit.maxRequests || 100);
+          setInputValue('api-rate-block', apiRateLimit.blockDuration || 60000);
+          setInputValue('api-rate-whitelist', (apiRateLimit.whitelist || []).join('\n'));
+
+          setPageError('');
+          if (saveButton) saveButton.disabled = false;
+        } catch (error) {
+          console.error('[security] 加载安全配置失败:', error);
+          if (saveButton) saveButton.disabled = true;
+          setPageError('安全配置加载失败：' + error.message
+            + '（为避免用默认值覆盖线上安全参数，保存按钮已禁用，请刷新页面重试）');
         }
-        // IP 走 data 属性 + this.dataset.ip，不直接拼进 onclick 的 JS 字符串：
-        // HTML 实体（&#39;）在属性里会被浏览器先解码回引号，
-        // 拼进 onclick 里就等于没转义。data 属性才是 HTML 属性上下文，转义有效。
-        document.getElementById('blocked-list').innerHTML = data.blocked.map(item => `
-          <div class="blocked-item">
-            <div class="blocked-info">
-              <span class="blocked-ip">${escapeHtml(item.ip)}</span>
-              <span class="blocked-reason">${escapeHtml(item.reason)}</span>
-              <span class="blocked-time">${new Date(item.until).toLocaleString('zh-CN')}</span>
+      }
+
+      /** 保存安全配置。改封禁阈值 / 限流 / 白名单属于安全参数，必须二次确认。 */
+      async function saveSecurityConfig() {
+        const whitelistText = document.getElementById('api-rate-whitelist').value;
+        const whitelist = whitelistText.split('\n').map((ip) => ip.trim()).filter((ip) => ip);
+
+        const confirmed = window.confirm(
+          '确认保存安全配置吗？\n\n'
+          + '· 封禁阈值 / 严重警告阈值 / 封禁时长会立即对所有用户生效\n'
+          + '· API 限流的窗口、最大请求数与封禁时长会立即生效\n'
+          + '· IP 白名单中的地址将不受限流约束（最多 20 个）\n\n'
+          + '当前白名单：' + (whitelist.length ? whitelist.join(', ') : '（空）')
+        );
+        if (!confirmed) return;
+
+        const payload = {
+          maxAttempts: parseInt(document.getElementById('max-attempts').value, 10),
+          criticalAttempts: parseInt(document.getElementById('critical-attempts').value, 10),
+          lockoutDuration: parseInt(document.getElementById('lockout-duration').value, 10) * 60000,
+          apiRateLimit: {
+            enabled: document.getElementById('api-rate-limit-enabled').checked,
+            windowMs: parseInt(document.getElementById('api-rate-window').value, 10),
+            maxRequests: parseInt(document.getElementById('api-rate-max').value, 10),
+            blockDuration: parseInt(document.getElementById('api-rate-block').value, 10),
+            whitelist: whitelist
+          }
+        };
+        // 服务端要求：白名单非空时必须带 confirm=MODIFY_WHITELIST，否则拒绝保存
+        if (whitelist.length > 0) payload.confirm = 'MODIFY_WHITELIST';
+
+        try {
+          await AdminCore.api('/api/security/config', {
+            method: 'POST',
+            body: payload
+          });
+          AdminCore.toast('设置保存成功', 'success');
+          await loadSecurityConfig();
+          loadBlockedIPs();
+        } catch (error) {
+          console.error('[security] 保存安全配置失败:', error);
+          AdminCore.toast('保存失败：' + error.message, 'error');
+        }
+      }
+
+      /** 封禁 IP 列表（失败时必须显示错误，不能伪装成「没有封禁」） */
+      async function loadBlockedIPs() {
+        const list = document.getElementById('blocked-list');
+        try {
+          const data = await AdminCore.api('/api/security/blocked');
+          const blocked = (data && data.blocked) || [];
+          setText('blocked-count', blocked.length);
+          if (blocked.length === 0) {
+            list.innerHTML = '<p class="empty-text">暂无封禁记录</p>';
+            return;
+          }
+          // IP 走 data 属性 + 事件委托：
+          // HTML 实体（&#39;）在属性里会被浏览器先解码回引号，拼进 onclick 就等于没转义。
+          list.innerHTML = blocked.map((item) => `
+            <div class="blocked-item">
+              <div class="blocked-info">
+                <span class="blocked-ip">${escapeHtml(item.ip)}</span>
+                <span class="blocked-reason">${escapeHtml(item.reason)}</span>
+                <span class="blocked-time">${escapeHtml(formatTime(item.until))}</span>
+              </div>
+              <button type="button" class="btn btn-secondary" data-action="unblock" data-ip="${escapeHtml(item.ip)}">解封</button>
             </div>
-            <button class="btn-secondary" data-ip="${escapeHtml(item.ip)}" onclick="unblockIP(this.dataset.ip)">解封</button>
-          </div>
-        `).join('');
-      } catch (error) {
-        console.error('Error loading blocked IPs:', error);
+          `).join('');
+        } catch (error) {
+          console.error('[security] 加载封禁列表失败:', error);
+          setText('blocked-count', '-');
+          list.innerHTML = '<div class="empty-state error">加载失败：' + escapeHtml(error.message) + '</div>';
+        }
       }
-    }
 
-    async function unblockIP(ip) {
-      if (!confirm('确定要解封此IP吗？')) return;
-      try {
-        const response = await fetch('/api/security/unblock', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ip }),
-          credentials: 'include'
+      async function unblockIP(ip, button) {
+        if (!window.confirm('确定要解封此 IP 吗？')) return;
+        await AdminCore.withBusy(button, async () => {
+          try {
+            await AdminCore.api('/api/security/unblock', {
+              method: 'POST',
+              body: { ip }
+            });
+            AdminCore.toast('IP已解封', 'success');
+            loadBlockedIPs();
+          } catch (error) {
+            console.error('[security] 解封失败:', error);
+            AdminCore.toast('解封失败：' + error.message, 'error');
+          }
+        }, '解封中...');
+      }
+
+      /** 日志文件列表（失败时给出失败态，不能让面板永远停在「加载中...」） */
+      async function loadLogFiles() {
+        const types = ['login', 'operation'];
+        const counts = { login: 0, operation: 0 };
+        const failures = [];
+
+        for (const type of types) {
+          try {
+            const data = await AdminCore.api('/api/security/logs?type=' + encodeURIComponent(type));
+            const files = (data && data.files) || [];
+            counts[type] = files.length;
+            const select = document.getElementById(type + '-date-select');
+            if (select) {
+              select.innerHTML = files.length
+                ? files.map((f) => `<option value="${escapeHtml(f)}">${escapeHtml(f)}</option>`).join('')
+                : '<option value="">（暂无日志文件）</option>';
+            }
+          } catch (error) {
+            console.error('[security] 加载' + type + '日志列表失败:', error);
+            failures.push(type + ' 日志列表');
+            const select = document.getElementById(type + '-date-select');
+            if (select) select.innerHTML = '<option value="">（加载失败）</option>';
+            const container = document.getElementById(type + '-log-content');
+            if (container) container.textContent = '加载失败：' + error.message;
+          }
+        }
+
+        setText('login-count', counts.login);
+        setText('operation-count', counts.operation);
+
+        if (failures.length) {
+          AdminCore.toast(failures.join('、') + '加载失败', 'error');
+        }
+      }
+
+      /** 日志页签切换（带完整 ARIA 语义） */
+      function switchTab(type) {
+        document.querySelectorAll('.log-tab').forEach((tab) => {
+          const selected = tab.dataset.type === type;
+          tab.classList.toggle('active', selected);
+          tab.setAttribute('aria-selected', selected ? 'true' : 'false');
+          tab.tabIndex = selected ? 0 : -1;
         });
-        if (response.ok) {
-          showMessage('IP已解封', 'success');
-          loadBlockedIPs();
-        } else {
-          showMessage('解封失败', 'error');
-        }
-      } catch (error) {
-        showMessage('解封失败', 'error');
+        document.querySelectorAll('.log-content').forEach((content) => {
+          const active = content.id === type + '-content';
+          content.classList.toggle('active', active);
+          content.hidden = !active;
+        });
+        loadLog(type);
       }
-    }
 
-    async function loadLogFiles() {
-      const types = ['login', 'operation'];
-      const counts = { login: 0, operation: 0 };
-      for (const type of types) {
-        const response = await fetch('/api/security/logs?type=' + type, { credentials: 'include' });
-        const data = await response.json();
-        counts[type] = data.files ? data.files.length : 0;
+      /** 加载某一天某一种日志 */
+      async function loadLog(type) {
         const select = document.getElementById(type + '-date-select');
-        if (select && data.files) {
-          select.innerHTML = data.files.map(f => `<option value="${escapeHtml(f)}">${escapeHtml(f)}</option>`).join('');
+        const container = document.getElementById(type + '-log-content');
+        if (!select || !container) return;
+
+        const date = select.value;
+        if (!date) {
+          container.textContent = '暂无日志记录';
+          return;
+        }
+
+        container.textContent = '加载中...';
+        try {
+          const dateStr = date.replace(type + '-', '').replace('.log', '');
+          const data = await AdminCore.api(
+            '/api/security/logs/' + encodeURIComponent(dateStr) + '?type=' + encodeURIComponent(type)
+          );
+          const content = data && data.content;
+          if (!content) {
+            container.textContent = '暂无日志记录';
+            return;
+          }
+          const lines = content.split('\n').filter((line) => line.trim());
+          container.innerHTML = lines.map((line) => `<div class="log-line">${escapeHtml(line)}</div>`).join('');
+        } catch (error) {
+          console.error('[security] 加载' + type + '日志失败:', error);
+          container.textContent = '加载失败：' + error.message;
         }
       }
-      document.getElementById('login-count').textContent = counts.login;
-      document.getElementById('operation-count').textContent = counts.operation;
-    }
 
-    function switchTab(type) {
-      document.querySelectorAll('.log-tab').forEach(tab => {
-        tab.classList.toggle('active', tab.dataset.type === type);
+      document.addEventListener('DOMContentLoaded', () => {
+        loadSecurityConfig();
+        loadBlockedIPs();
+
+        loadLogFiles()
+          .catch((error) => {
+            console.error('[security] 加载日志文件列表失败:', error);
+            AdminCore.toast('日志文件列表加载失败', 'error');
+          })
+          .then(() => {
+            loadLog('login');
+            loadLog('operation');
+          });
+
+        if (saveButton) {
+          saveButton.addEventListener('click', () => {
+            AdminCore.withBusy(saveButton, () => saveSecurityConfig(), '保存中...');
+          });
+        }
+
+        document.querySelectorAll('.log-tab').forEach((tab) => {
+          tab.addEventListener('click', () => switchTab(tab.dataset.type));
+        });
+
+        const loginSelect = document.getElementById('login-date-select');
+        if (loginSelect) loginSelect.addEventListener('change', () => loadLog('login'));
+
+        const operationSelect = document.getElementById('operation-date-select');
+        if (operationSelect) operationSelect.addEventListener('change', () => loadLog('operation'));
+
+        const refreshLogin = document.getElementById('btn-refresh-login');
+        if (refreshLogin) {
+          refreshLogin.addEventListener('click', () => {
+            AdminCore.withBusy(refreshLogin, () => loadLog('login'), '刷新中...');
+          });
+        }
+
+        const refreshOperation = document.getElementById('btn-refresh-operation');
+        if (refreshOperation) {
+          refreshOperation.addEventListener('click', () => {
+            AdminCore.withBusy(refreshOperation, () => loadLog('operation'), '刷新中...');
+          });
+        }
+
+        // 封禁列表：data-* + 事件委托
+        const blockedList = document.getElementById('blocked-list');
+        if (blockedList) {
+          blockedList.addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-action="unblock"]');
+            if (!button) return;
+            const ip = button.dataset.ip;
+            if (!ip) return;
+            unblockIP(ip, button);
+          });
+        }
       });
-      document.querySelectorAll('.log-content').forEach(c => {
-        c.classList.toggle('active', c.id === type + '-content');
-      });
-      loadLog(type);
-    }
-
-    async function loadLog(type) {
-      const select = document.getElementById(type + '-date-select');
-      const container = document.getElementById(type + '-log-content');
-      const date = select.value;
-      if (!date) { container.textContent = '暂无日志记录'; return; }
-      try {
-        const dateStr = date.replace(type + '-', '').replace('.log', '');
-        const response = await fetch('/api/security/logs/' + dateStr + '?type=' + type, { credentials: 'include' });
-        const data = await response.json();
-        if (!data.content) { container.textContent = '暂无日志记录'; return; }
-        const lines = data.content.split('\n').filter(l => l.trim());
-        container.innerHTML = lines.map(line => `<div class="log-line">${escapeHtml(line)}</div>`).join('');
-      } catch (error) {
-        container.textContent = '加载失败';
-      }
-    }
-
-    // 转义统一走 SafeHtml：原来的实现（div.textContent → innerHTML）只转义
-    // & < >，不转义引号，被拼进属性或 onclick 时会形同虚设。
-    function escapeHtml(text) {
-      return SafeHtml.escapeHtml(text);
-    }
-
-    function showMessage(text, type) {
-      const msg = document.getElementById('message');
-      msg.textContent = text;
-      msg.className = 'alert alert-' + type;
-      msg.style.display = 'block';
-      setTimeout(() => msg.style.display = 'none', 4000);
-    }
-
-    document.addEventListener('DOMContentLoaded', () => {
-      loadSettings();
-      loadSecurityConfig();
-      loadBlockedIPs();
-      loadLogFiles().then(() => {
-        loadLog('login');
-        loadLog('operation');
-      });
-    });
+    })();
   </script>
-  <script src="/js/admin-theme.js" defer></script>
-  <script src="/js/lucide-icons.js"></script>
-  <script src="/js/admin-sidebar.js?v=20260622-2300" defer></script>
+  <script src="/js/admin-theme.js?v=20261222c" defer></script>
+  <script src="/js/lucide-icons.js?v=20261222c"></script>
+  <script src="/js/admin-sidebar.js?v=20261222c" defer></script>
 </body>
 </html>
