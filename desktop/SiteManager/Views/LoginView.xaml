@@ -32,9 +32,25 @@
             <TextBox Text="{Binding Account, UpdateSourceTrigger=PropertyChanged}"
                      Style="{StaticResource AppTextBox}" Margin="0,0,0,12" />
 
-            <TextBlock Text="密码" Style="{StaticResource AppLabel}" />
-            <PasswordBox x:Name="PasswordBox" PasswordChanged="PasswordBox_OnPasswordChanged"
-                         Style="{StaticResource AppPasswordBox}" Margin="0,0,0,12" />
+            <DockPanel Margin="0,0,0,4">
+                <CheckBox x:Name="ShowPasswordCheck" DockPanel.Dock="Right"
+                          Content="显示密码" Checked="ShowPassword_OnChanged" Unchecked="ShowPassword_OnChanged"
+                          Foreground="{StaticResource TextMutedBrush}" FontSize="12" VerticalAlignment="Center" />
+                <TextBlock Text="密码" Style="{StaticResource AppLabel}" Margin="0" VerticalAlignment="Center" />
+            </DockPanel>
+
+            <Grid Margin="0,0,0,12">
+                <PasswordBox x:Name="PasswordBox" PasswordChanged="PasswordBox_OnPasswordChanged"
+                             PreviewKeyDown="PasswordBox_OnPreviewKeyDown"
+                             Style="{StaticResource AppPasswordBox}" />
+                <TextBox x:Name="PasswordTextBox" Visibility="Collapsed"
+                         TextChanged="PasswordTextBox_OnTextChanged"
+                         PreviewKeyDown="PasswordTextBox_OnPreviewKeyDown"
+                         Style="{StaticResource AppTextBox}" />
+            </Grid>
+
+            <TextBlock x:Name="CapsLockHint" Text="大写锁定已开启" Visibility="Collapsed"
+                       Foreground="{StaticResource WarningBrush}" FontSize="12" Margin="0,0,0,8" />
 
             <TextBlock Text="{Binding ErrorMessage}"
                        Foreground="{StaticResource DangerBrush}" FontSize="12.5"
@@ -42,6 +58,7 @@
                        Visibility="{Binding ErrorMessage, Converter={StaticResource StringToVisibility}}" />
 
             <Button Content="登录" Click="LoginButton_OnClick"
+                    IsDefault="True"
                     Style="{StaticResource AppButtonPrimary}"
                     HorizontalAlignment="Stretch" Padding="0,9" Margin="0,4,0,0"
                     IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}" />
