@@ -46,7 +46,8 @@
 
             <ListView ItemsSource="{Binding Items}"
                       Style="{StaticResource AppListView}"
-                      ItemContainerStyle="{StaticResource AppListViewItem}"
+                      ItemContainerStyle="{StaticResource AppGridViewItem}"
+                      MouseDoubleClick="ItemList_OnMouseDoubleClick"
                       BorderBrush="{StaticResource BorderBrush}"
                       BorderThickness="1">
             <ListView.View>

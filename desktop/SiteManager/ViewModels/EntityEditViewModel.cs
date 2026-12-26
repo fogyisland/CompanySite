@@ -225,8 +225,38 @@ public sealed partial class EntityEditViewModel : ObservableObject
             Item.Sync = SyncStatus.Modified;
         }
 
+        RefreshDisplayFields();
         _store.Save(Item);
         StatusMessage = "已保存到本地（点「推送」上传到网站）";
+    }
+
+    /// <summary>
+    /// 把界面上改过的字段同步到列表用的显示字段（标题 / 副标题 / 状态）。
+    ///
+    /// 这些字段是拉取时从服务器快照下来的，编辑后不刷新的话：
+    /// 列表标题还是旧的，本地新建的条目则根本没有标题（一片空白）。
+    /// </summary>
+    private void RefreshDisplayFields()
+    {
+        if (Definition.TitleField is not null
+            && Item.Values.TryGetValue(Definition.TitleField, out var title)
+            && !string.IsNullOrWhiteSpace(title))
+        {
+            Item.Title = title!;
+        }
+
+        if (Definition.SubtitleField is not null
+            && Item.Values.TryGetValue(Definition.SubtitleField, out var subtitle)
+            && !string.IsNullOrWhiteSpace(subtitle))
+        {
+            Item.Slug = subtitle!;
+        }
+
+        if (Definition.StatusField is not null
+            && Item.Values.TryGetValue(Definition.StatusField, out var status))
+        {
+            Item.Status = status ?? string.Empty;
+        }
     }
 
     /// <summary>保存并立即推送。</summary>

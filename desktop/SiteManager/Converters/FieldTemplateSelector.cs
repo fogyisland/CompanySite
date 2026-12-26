@@ -15,12 +15,6 @@ public sealed class FieldTemplateSelector : DataTemplateSelector
             return null;
         }
 
-        var resources = (container as FrameworkElement)?.Resources;
-        if (resources is null)
-        {
-            return null;
-        }
-
         var key = row.Kind switch
         {
             FieldKind.CheckBox => "CheckTemplate",
@@ -30,6 +24,9 @@ public sealed class FieldTemplateSelector : DataTemplateSelector
             _ => "TextTemplate"
         };
 
-        return resources[key] as DataTemplate;
+        // 模板定义在窗口的 Resources 里，而容器（ContentPresenter）自己的 Resources
+        // 是空的 —— 用 container.Resources 永远取不到模板，编辑器就只剩标签、没有输入框。
+        // TryFindResource 会沿元素树一路查到窗口与 App 资源。
+        return (container as FrameworkElement)?.TryFindResource(key) as DataTemplate;
     }
 }

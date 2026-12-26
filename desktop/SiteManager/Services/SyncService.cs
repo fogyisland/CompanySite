@@ -147,9 +147,19 @@ public sealed class SyncService
         // 服务器上已经没有、且本地也没改过的条目 → 清理掉
         foreach (var orphan in localItems)
         {
-            if (string.IsNullOrEmpty(orphan.RemoteId) || seenRemoteIds.Contains(orphan.RemoteId!))
+            // 本地新建（还没推出去）的草稿：result 里没有它，原样保留
+            if (string.IsNullOrEmpty(orphan.RemoteId))
             {
                 result.Add(orphan);
+                continue;
+            }
+
+            // 服务器上还有这条：上一轮循环已经把它的最新版本放进 result 了。
+            // 这里绝不能再把 localStorage 里读出来的旧副本塞回去 ——
+            // SaveMany 按顺序执行，旧副本会把刚拉下来的 incoming 整条盖掉，
+            // 导致「拉取永远刷新不了已有条目」（raw_json / 已知字段也一起丢）。
+            if (seenRemoteIds.Contains(orphan.RemoteId!))
+            {
                 continue;
             }
 
