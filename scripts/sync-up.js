@@ -26,6 +26,14 @@ const TARGET = path.join(ROOT, 'Up');
 /** 需要镜像的目录（递归） */
 const MIRROR_DIRS = ['db', 'docs', 'lib', 'prisma', 'public', 'routes', 'scripts', 'test'];
 
+/**
+ * 不进部署包的目录（相对仓库根）。
+ *
+ * desktop/ 是本地用的桌面端工具（.NET），服务器上跑不了也不需要 ——
+ * 把它的源码与编译产物复制进部署包只会让包体虚涨。
+ */
+const EXCLUDED_DIRS = ['desktop', 'node_modules', 'Up', '.git'];
+
 /** 需要镜像的单文件 */
 const MIRROR_FILES = [
   '.dockerignore',
@@ -56,6 +64,7 @@ function listFiles(dir, base) {
   const entries = fs.readdirSync(dir, { withFileTypes: true });
   for (const entry of entries) {
     if (FORBIDDEN_IN_TARGET.includes(entry.name)) continue;
+    if (EXCLUDED_DIRS.includes(entry.name)) continue;
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       out.push(...listFiles(full, base));

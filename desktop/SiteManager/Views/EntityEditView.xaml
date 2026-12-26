@@ -1,0 +1,103 @@
+<Window x:Class="SiteManager.Views.EntityEditView"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:SiteManager.ViewModels"
+        xmlns:conv="clr-namespace:SiteManager.Converters"
+        d:DataContext="{d:DesignInstance Type=vm:EntityEditViewModel}"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        Title="编辑内容"
+        Width="820" Height="680" MinWidth="640" MinHeight="480"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource BgBrush}"
+        Foreground="{StaticResource TextBrush}">
+
+    <Window.Resources>
+        <conv:FieldTemplateSelector x:Key="FieldTemplateSelector" />
+
+        <DataTemplate x:Key="TextTemplate">
+            <TextBox Style="{StaticResource AppTextBox}"
+                     Text="{Binding TextValue, UpdateSourceTrigger=PropertyChanged}" />
+        </DataTemplate>
+
+        <DataTemplate x:Key="NumberTemplate">
+            <TextBox Style="{StaticResource AppTextBox}"
+                     Text="{Binding TextValue, UpdateSourceTrigger=PropertyChanged}" />
+        </DataTemplate>
+
+        <DataTemplate x:Key="MultilineTemplate">
+            <TextBox Style="{StaticResource AppTextBoxMultiline}" Height="140"
+                     Text="{Binding TextValue, UpdateSourceTrigger=PropertyChanged}" />
+        </DataTemplate>
+
+        <DataTemplate x:Key="CheckTemplate">
+            <CheckBox Style="{StaticResource AppCheckBox}" IsChecked="{Binding BoolValue}" />
+        </DataTemplate>
+
+        <DataTemplate x:Key="SelectTemplate">
+            <ComboBox x:Name="OptionBox"
+                      ItemsSource="{Binding Field.Options}"
+                      SelectedValuePath="Value"
+                      DisplayMemberPath="Label"
+                      SelectedValue="{Binding TextValue, Mode=TwoWay}"
+                      Padding="8,5" />
+        </DataTemplate>
+    </Window.Resources>
+
+    <DockPanel>
+        <!-- 顶部 -->
+        <Border DockPanel.Dock="Top" Background="{StaticResource PanelBrush}"
+                BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="20,14">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="关闭" Click="CloseButton_OnClick"
+                        Style="{StaticResource AppButton}" />
+                <StackPanel>
+                    <TextBlock Text="{Binding Definition.DisplayName}" FontSize="16" FontWeight="SemiBold"
+                               Foreground="{StaticResource TextBrush}" />
+                    <TextBlock Text="{Binding Item.Title}" FontSize="12" Margin="0,3,0,0"
+                               Foreground="{StaticResource TextMutedBrush}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- 底部操作 -->
+        <Border DockPanel.Dock="Bottom" Background="{StaticResource PanelBrush}"
+                BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="20,10">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Text="{Binding StatusMessage}" VerticalAlignment="Center"
+                           FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" Margin="16,0,0,0"
+                           TextTrimming="CharacterEllipsis" />
+                <StackPanel Orientation="Horizontal">
+                    <Button Content="保存到本地" Click="SaveButton_OnClick"
+                            Style="{StaticResource AppButton}" Margin="0,0,8,0" />
+                    <Button Content="保存并推送" Click="SaveAndPushButton_OnClick"
+                            Style="{StaticResource AppButtonPrimary}" Margin="0,0,8,0" />
+                    <Button Content="发布" Click="PublishButton_OnClick"
+                            Style="{StaticResource AppButton}" Margin="0,0,8,0"
+                            Visibility="{Binding Definition.SupportsPublish, Converter={StaticResource BoolToVisibility}}" />
+                    <Button Content="撤稿" Click="UnpublishButton_OnClick"
+                            Style="{StaticResource AppButton}" Margin="0,0,8,0"
+                            Visibility="{Binding Definition.SupportsPublish, Converter={StaticResource BoolToVisibility}}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- 表单 -->
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="20,16">
+            <ItemsControl ItemsSource="{Binding Rows}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Margin="0,0,0,14">
+                            <TextBlock Text="{Binding Field.Label}" Style="{StaticResource AppLabel}" />
+                            <ContentControl Content="{Binding}"
+                                            ContentTemplateSelector="{StaticResource FieldTemplateSelector}" />
+                            <TextBlock Text="{Binding Field.Hint}" Style="{StaticResource AppHint}"
+                                       Visibility="{Binding Field.Hint, Converter={StaticResource StringToVisibility}}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
+</Window>
