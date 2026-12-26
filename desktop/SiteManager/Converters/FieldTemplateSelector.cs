@@ -18,7 +18,9 @@ public sealed class FieldTemplateSelector : DataTemplateSelector
         var key = row.Kind switch
         {
             FieldKind.CheckBox => "CheckTemplate",
-            FieldKind.Multiline or FieldKind.Html => "MultilineTemplate",
+            FieldKind.Html => "HtmlTemplate",
+            FieldKind.Multiline => "MultilineTemplate",
+            FieldKind.StringList => "StringListTemplate",
             FieldKind.Number => "NumberTemplate",
             FieldKind.Select => "SelectTemplate",
             _ => "TextTemplate"

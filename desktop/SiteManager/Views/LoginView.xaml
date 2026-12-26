@@ -7,22 +7,40 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
         Title="站点内容管理器 · 登录"
-        Width="460" Height="480"
-        MinHeight="480" MinWidth="420"
+        Width="460" Height="512"
+        MinHeight="512" MinWidth="420"
         WindowStartupLocation="CenterScreen"
         ResizeMode="CanResizeWithGrip"
-        Background="{StaticResource BgBrush}"
-        Foreground="{StaticResource TextBrush}">
+        Background="{DynamicResource BgBrush}"
+        Foreground="{DynamicResource TextBrush}">
 
-    <Border Margin="28" Padding="24" Background="{StaticResource PanelBrush}"
-            BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="10">
+    <Border Margin="28" Padding="24" Background="{DynamicResource PanelBrush}"
+            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10">
         <StackPanel>
-            <TextBlock Text="站点内容管理器"
-                       FontSize="20" FontWeight="SemiBold"
-                       Foreground="{StaticResource TextBrush}" />
+            <DockPanel Margin="0,0,0,12">
+                <Button x:Name="ThemeButton" DockPanel.Dock="Right" Content="☀ 浅色"
+                        Click="ThemeButton_OnClick"
+                        Style="{StaticResource AppButtonGhost}" Padding="6,3" FontSize="12"
+                        VerticalAlignment="Top"
+                        ToolTip="在深色 / 浅色（白色）主题之间切换" />
+                <StackPanel Orientation="Horizontal">
+                    <Border Width="38" Height="38" CornerRadius="10" Background="{DynamicResource AccentBrush}">
+                        <TextBlock Text="M" FontSize="19" FontWeight="Bold" Foreground="#ffffff"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="站点内容管理器"
+                                   FontSize="20" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextBrush}" />
+                        <TextBlock Text="本地撰写 · 一键推送上线"
+                                   Margin="0,3,0,0"
+                                   Foreground="{DynamicResource TextMutedBrush}" FontSize="11.5" />
+                    </StackPanel>
+                </StackPanel>
+            </DockPanel>
             <TextBlock Text="登录后台后即可在本地管理内容，改完再推送上线"
-                       Margin="0,6,0,18"
-                       Foreground="{StaticResource TextMutedBrush}" FontSize="12.5" TextWrapping="Wrap" />
+                       Margin="0,0,0,18"
+                       Foreground="{DynamicResource TextMutedBrush}" FontSize="12.5" TextWrapping="Wrap" />
 
             <TextBlock Text="站点地址" Style="{StaticResource AppLabel}" />
             <TextBox Text="{Binding SiteUrl, UpdateSourceTrigger=PropertyChanged}"
@@ -35,7 +53,7 @@
             <DockPanel Margin="0,0,0,4">
                 <CheckBox x:Name="ShowPasswordCheck" DockPanel.Dock="Right"
                           Content="显示密码" Checked="ShowPassword_OnChanged" Unchecked="ShowPassword_OnChanged"
-                          Foreground="{StaticResource TextMutedBrush}" FontSize="12" VerticalAlignment="Center" />
+                          Foreground="{DynamicResource TextMutedBrush}" FontSize="12" VerticalAlignment="Center" />
                 <TextBlock Text="密码" Style="{StaticResource AppLabel}" Margin="0" VerticalAlignment="Center" />
             </DockPanel>
 
@@ -50,10 +68,10 @@
             </Grid>
 
             <TextBlock x:Name="CapsLockHint" Text="大写锁定已开启" Visibility="Collapsed"
-                       Foreground="{StaticResource WarningBrush}" FontSize="12" Margin="0,0,0,8" />
+                       Foreground="{DynamicResource WarningBrush}" FontSize="12" Margin="0,0,0,8" />
 
             <TextBlock Text="{Binding ErrorMessage}"
-                       Foreground="{StaticResource DangerBrush}" FontSize="12.5"
+                       Foreground="{DynamicResource DangerBrush}" FontSize="12.5"
                        TextWrapping="Wrap" Margin="0,0,0,10"
                        Visibility="{Binding ErrorMessage, Converter={StaticResource StringToVisibility}}" />
 
@@ -62,6 +80,9 @@
                     Style="{StaticResource AppButtonPrimary}"
                     HorizontalAlignment="Stretch" Padding="0,9" Margin="0,4,0,0"
                     IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}" />
+            <TextBlock Text="正在登录，站点响应较慢时请稍候…" HorizontalAlignment="Center"
+                       Foreground="{DynamicResource TextMutedBrush}" FontSize="11.5" Margin="0,10,0,0"
+                       Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
         </StackPanel>
     </Border>
 </Window>

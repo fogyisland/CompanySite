@@ -47,4 +47,46 @@ public partial class EntityListView : UserControl
             await viewModel.PushCommand.ExecuteAsync(null);
         }
     }
+
+    private void ClearSearch_OnClick(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is EntityListViewModel viewModel)
+        {
+            viewModel.SearchText = string.Empty;
+        }
+    }
+
+    private void FilterChip_OnClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string tag }
+            && DataContext is EntityListViewModel viewModel
+            && Enum.TryParse<ItemFilter>(tag, out var filter))
+        {
+            viewModel.SetFilter(filter);
+        }
+    }
+
+    private void DeleteButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: ContentItem item }
+            || DataContext is not EntityListViewModel viewModel)
+        {
+            return;
+        }
+
+        var hint = string.IsNullOrEmpty(item.RemoteId)
+            ? "仅删除本地草稿，不影响网站。"
+            : "推送后将从网站删除这条内容。";
+        var answer = MessageBox.Show(
+            Window.GetWindow(this),
+            $"确定删除「{item.Title}」吗？\n{hint}",
+            "删除确认",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+
+        if (answer == MessageBoxResult.Yes)
+        {
+            viewModel.DeleteCommand.Execute(item);
+        }
+    }
 }

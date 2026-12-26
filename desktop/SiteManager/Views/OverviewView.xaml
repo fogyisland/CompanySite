@@ -1,0 +1,131 @@
+<UserControl x:Class="SiteManager.Views.OverviewView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:SiteManager.ViewModels"
+             d:DataContext="{d:DesignInstance Type=vm:ShellViewModel}"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d"
+             Background="{DynamicResource BgBrush}">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28,24,28,28">
+            <!-- 统计数字 -->
+            <UniformGrid Columns="4" Margin="0,0,0,24">
+                <Border Style="{StaticResource AppCard}" Margin="0,0,12,0">
+                    <StackPanel>
+                        <TextBlock Text="总条目" Style="{StaticResource StatLabel}" Margin="0" />
+                        <TextBlock Text="{Binding OverviewNav.TotalCount}" Style="{StaticResource StatNumber}"
+                                   Margin="0,8,0,0" Foreground="{DynamicResource AccentBrush}" />
+                        <TextBlock Text="7 类内容合计" FontSize="11.5" Margin="0,2,0,0"
+                                   Foreground="{DynamicResource TextMutedBrush}" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource AppCard}" Margin="0,0,12,0">
+                    <StackPanel>
+                        <TextBlock Text="待推送" Style="{StaticResource StatLabel}" Margin="0" />
+                        <TextBlock Text="{Binding OverviewNav.PendingCount}" Style="{StaticResource StatNumber}"
+                                   Margin="0,8,0,0" Foreground="{DynamicResource WarningBrush}" />
+                        <TextBlock Text="本地已有改动，等待上传" FontSize="11.5" Margin="0,2,0,0"
+                                   Foreground="{DynamicResource TextMutedBrush}" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource AppCard}" Margin="0,0,12,0">
+                    <StackPanel>
+                        <TextBlock Text="冲突" Style="{StaticResource StatLabel}" Margin="0" />
+                        <TextBlock Text="{Binding OverviewNav.ConflictCount}" Style="{StaticResource StatNumber}"
+                                   Margin="0,8,0,0" Foreground="{DynamicResource DangerBrush}" />
+                        <TextBlock Text="本地与服务器都改过，需裁决" FontSize="11.5" Margin="0,2,0,0"
+                                   Foreground="{DynamicResource TextMutedBrush}" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource AppCard}">
+                    <StackPanel>
+                        <TextBlock Text="已同步" Style="{StaticResource StatLabel}" Margin="0" />
+                        <TextBlock Text="{Binding OverviewNav.SyncedCount}" Style="{StaticResource StatNumber}"
+                                   Margin="0,8,0,0" Foreground="{DynamicResource SuccessBrush}" />
+                        <TextBlock Text="与网站一致" FontSize="11.5" Margin="0,2,0,0"
+                                   Foreground="{DynamicResource TextMutedBrush}" />
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <!-- 内容分类卡片 -->
+            <TextBlock Text="内容分类" Style="{StaticResource AppSectionTitle}" Margin="0,0,0,10" />
+
+            <ItemsControl ItemsSource="{Binding EntityNavItems}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="3" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Style="{StaticResource AppTileButton}" Margin="0,0,12,12"
+                                Command="{Binding DataContext.GoToEntityCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                CommandParameter="{Binding}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <Border Grid.Column="0" Width="40" Height="40" CornerRadius="10"
+                                        Background="{DynamicResource PanelAltBrush}" Margin="0,0,12,0">
+                                    <TextBlock Text="{Binding Icon}" FontSize="19"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding DisplayName}" FontSize="14" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextBrush}" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                        <TextBlock Text="{Binding TotalCount, StringFormat=共 {0} 条}"
+                                                   FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" />
+                                        <TextBlock Text="{Binding SyncedCount, StringFormat=· 已同步 {0}}"
+                                                   FontSize="11.5" Margin="6,0,0,0"
+                                                   Foreground="{DynamicResource TextMutedBrush}" />
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Border Background="{DynamicResource WarningSoftBrush}" CornerRadius="10"
+                                            Padding="8,2" Margin="0,0,6,0"
+                                            Visibility="{Binding HasPending, Converter={StaticResource BoolToVisibility}}">
+                                        <TextBlock Text="{Binding PendingCount, StringFormat=待推送 {0}}"
+                                                   FontSize="11" Foreground="{DynamicResource WarningBrush}" />
+                                    </Border>
+                                    <Border Background="{DynamicResource DangerSoftBrush}" CornerRadius="10"
+                                            Padding="8,2" Margin="0,0,6,0"
+                                            Visibility="{Binding HasConflict, Converter={StaticResource BoolToVisibility}}">
+                                        <TextBlock Text="{Binding ConflictCount, StringFormat=冲突 {0}}"
+                                                   FontSize="11" Foreground="{DynamicResource DangerBrush}" />
+                                    </Border>
+                                    <TextBlock Text="→" FontSize="14" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource TextMutedBrush}" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- 使用提示 -->
+            <Border Style="{StaticResource AppCard}" Margin="0,10,0,0">
+                <StackPanel>
+                    <TextBlock Text="使用提示" Style="{StaticResource AppSectionTitle}" Margin="0,0,0,8" />
+                    <TextBlock Text="· 内容先存本地稿库，确认无误后在列表页或侧栏点「推送」上传网站。"
+                               FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,6"
+                               TextWrapping="Wrap" />
+                    <TextBlock Text="· 本地改动与服务器改动撞车时会标为「冲突」，可在列表里选择「用服务器版本」或「保留本地」。"
+                               FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,6"
+                               TextWrapping="Wrap" />
+                    <TextBlock Text="· 列表支持搜索与筛选（全部 / 待推送 / 冲突 / 已同步），双击一行即可打开编辑器。"
+                               FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

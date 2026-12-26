@@ -163,6 +163,13 @@ public sealed class SyncService
                 continue;
             }
 
+            if (orphan.Sync == SyncStatus.Deleted)
+            {
+                // 本地已经标了待删除，服务器上也没有 → 两边一致，直接清掉本地副本
+                _store.Remove(definition.Type, orphan.LocalId);
+                continue;
+            }
+
             if (orphan.IsDirty)
             {
                 orphan.Sync = SyncStatus.Deleted;
@@ -209,6 +216,30 @@ public sealed class SyncService
             {
                 summary.Skipped++;
                 summary.Errors.Add($"「{item.Title}」存在冲突，需先手动裁决");
+                continue;
+            }
+
+            if (item.Sync == SyncStatus.Deleted)
+            {
+                try
+                {
+                    if (!string.IsNullOrEmpty(item.RemoteId) && !string.IsNullOrEmpty(definition.DeleteEndpoint))
+                    {
+                        await _api.DeleteAsync(
+                            definition.DeleteEndpoint.Replace("{id}", Uri.EscapeDataString(item.RemoteId)),
+                            cancellationToken);
+                    }
+
+                    _store.Remove(definition.Type, item.LocalId);
+                    summary.Pushed++;
+                    progress?.Report($"已删除：{item.Title}");
+                }
+                catch (ApiException ex)
+                {
+                    summary.Skipped++;
+                    summary.Errors.Add($"「{item.Title}」删除失败：{ex.Message}");
+                }
+
                 continue;
             }
 
@@ -292,6 +323,12 @@ public sealed class SyncService
                 item.Sync = SyncStatus.Synced;
                 item.BaseRemoteUpdatedAt = item.RemoteUpdatedAt;
                 _store.Save(item);
+            }
+
+            // 整组覆盖后，本地标了「待删除」的条目也要从稿库清掉
+            foreach (var gone in items.Where(i => i.Sync == SyncStatus.Deleted))
+            {
+                _store.Remove(definition.Type, gone.LocalId);
             }
 
             summary.Pushed = alive.Count;

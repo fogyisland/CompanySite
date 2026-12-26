@@ -1,4 +1,5 @@
 using System.Windows;
+using SiteManager.Services;
 using SiteManager.ViewModels;
 
 namespace SiteManager.Views;
@@ -9,6 +10,7 @@ public partial class EntityEditView : Window
     public EntityEditView()
     {
         InitializeComponent();
+        WindowThemeHelper.Attach(this);
     }
 
     private void SaveButton_OnClick(object sender, RoutedEventArgs e)

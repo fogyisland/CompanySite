@@ -32,6 +32,9 @@ public partial class App : Application
         Api = new SiteApiClient();
         Sync = new SyncService(Store, Api);
 
+        // 主题：恢复上次选择（默认深色）。必须在建窗之前应用，登录窗口才会用对颜色。
+        ThemeManager.Apply(Store.GetSetting("theme"));
+
         // 界面自检模式：--shot <输出路径> [站点地址] [账号] [密码]
         // 给了账号密码就登录后截主界面，否则截登录窗口。
         // 渲染窗口内容后退出，供自动化核对界面（不依赖桌面是否被遮挡）。

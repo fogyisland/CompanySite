@@ -6,6 +6,7 @@
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Themes/Dark.xaml" />
                 <ResourceDictionary Source="Themes/Common.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
@@ -14,6 +15,11 @@
             <conv:StringToVisibilityConverter x:Key="StringToVisibility" />
             <conv:CountToVisibilityConverter x:Key="CountToVisibility" />
             <conv:SyncStatusToBrushConverter x:Key="SyncStatusToBrush" />
+            <conv:EmptyStringToVisibilityConverter x:Key="EmptyStringToVisibility" />
+            <conv:EqualsToVisibilityConverter x:Key="EqualsToVisibility" />
+            <conv:NotEqualsToVisibilityConverter x:Key="NotEqualsToVisibility" />
+            <conv:StatusToTextConverter x:Key="StatusToText" />
+            <conv:StatusToBrushConverter x:Key="StatusToBrush" />
         </ResourceDictionary>
     </Application.Resources>
 </Application>

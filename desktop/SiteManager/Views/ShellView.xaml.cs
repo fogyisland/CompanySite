@@ -1,5 +1,6 @@
 using System.Windows;
 using SiteManager.Models;
+using SiteManager.Services;
 using SiteManager.ViewModels;
 
 namespace SiteManager.Views;
@@ -12,6 +13,7 @@ public partial class ShellView : Window
     public ShellView()
     {
         InitializeComponent();
+        WindowThemeHelper.Attach(this);
 
         // 与登录窗口同理：DataContext 是构造后赋值的，构造时挂事件永远挂不上。
         DataContextChanged += OnDataContextChanged;
@@ -49,7 +51,7 @@ public partial class ShellView : Window
         };
 
         editor.ShowDialog();
-        viewModel.CurrentList?.Reload();
+        viewModel.ReloadAllLists();
     }
 
     private async void PullAllButton_OnClick(object sender, RoutedEventArgs e)

@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using SiteManager.Services;
 using SiteManager.ViewModels;
 
 namespace SiteManager.Views;
@@ -16,6 +17,9 @@ public partial class LoginView : Window
     public LoginView()
     {
         InitializeComponent();
+
+        ThemeButton.Content = ThemeManager.ToggleLabel;
+        WindowThemeHelper.Attach(this);
 
         // DataContext 是在窗口构造之后才赋值的（new LoginView { DataContext = ... }），
         // 构造时判断 DataContext 只会拿到 null —— LoggedIn 事件会永远挂不上，
@@ -120,6 +124,13 @@ public partial class LoginView : Window
         CapsLockHint.Visibility = Keyboard.IsKeyToggled(Key.CapsLock)
             ? Visibility.Visible
             : Visibility.Collapsed;
+    }
+
+    private void ThemeButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        ThemeManager.Toggle();
+        App.Store.SetSetting("theme", ThemeManager.Current);
+        ThemeButton.Content = ThemeManager.ToggleLabel;
     }
 
     private async void LoginButton_OnClick(object sender, RoutedEventArgs e)

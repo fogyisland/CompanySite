@@ -8,71 +8,73 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
         Title="站点内容管理器"
-        Width="1180" Height="760" MinWidth="960" MinHeight="600"
+        Width="1220" Height="800" MinWidth="1000" MinHeight="640"
         WindowStartupLocation="CenterScreen"
-        Background="{StaticResource BgBrush}"
-        Foreground="{StaticResource TextBrush}">
+        Background="{DynamicResource BgBrush}"
+        Foreground="{DynamicResource TextBrush}">
 
     <DockPanel>
         <!-- 左侧导航 -->
-        <Border DockPanel.Dock="Left" Width="224" Background="{StaticResource PanelBrush}"
-                BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,1,0">
+        <Border DockPanel.Dock="Left" Width="236" Background="{DynamicResource PanelBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
             <DockPanel>
-                <StackPanel DockPanel.Dock="Top" Margin="16,18,16,10">
-                    <TextBlock Text="内容管理器" FontSize="17" FontWeight="SemiBold"
-                               Foreground="{StaticResource TextBrush}" />
-                    <TextBlock Text="本地撰写 · 登录推送"
-                               FontSize="11.5" Margin="0,4,0,0"
-                               Foreground="{StaticResource TextMutedBrush}" />
+                <!-- 品牌区 -->
+                <StackPanel DockPanel.Dock="Top" Margin="16,18,16,12" Orientation="Horizontal">
+                    <Border Width="34" Height="34" CornerRadius="9" Background="{DynamicResource AccentBrush}">
+                        <TextBlock Text="M" FontSize="17" FontWeight="Bold" Foreground="#ffffff"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="内容管理器" FontSize="15" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextBrush}" />
+                        <TextBlock Text="本地撰写 · 登录推送" FontSize="11" Margin="0,3,0,0"
+                                   Foreground="{DynamicResource TextMutedBrush}" />
+                    </StackPanel>
                 </StackPanel>
 
                 <!-- 注意：DockPanel 里最后加入的子元素才会占满剩余空间，
                      所以「底部按钮区」必须排在导航列表之前。 -->
                 <StackPanel DockPanel.Dock="Bottom" Margin="14,10,14,14">
                     <Button Content="全部拉取" Click="PullAllButton_OnClick"
-                            Style="{StaticResource AppButton}" HorizontalAlignment="Stretch" Margin="0,0,0,6" />
+                            Style="{StaticResource AppButton}" HorizontalAlignment="Stretch" Margin="0,0,0,6"
+                            IsEnabled="{Binding IsSyncing, Converter={StaticResource InverseBool}}" />
                     <Button Content="全部推送" Click="PushAllButton_OnClick"
-                            Style="{StaticResource AppButtonPrimary}" HorizontalAlignment="Stretch" />
-                    <TextBlock Text="{Binding AccountLabel}" Margin="2,12,0,0" FontSize="11"
-                               Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" />
+                            Style="{StaticResource AppButtonPrimary}" HorizontalAlignment="Stretch"
+                            IsEnabled="{Binding IsSyncing, Converter={StaticResource InverseBool}}" />
+                    <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,12,0,10" />
+                    <TextBlock Text="{Binding AccountLabel}" FontSize="11" LineHeight="16"
+                               Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" />
                 </StackPanel>
 
-                <ListBox ItemsSource="{Binding Entities}"
-                         SelectedItem="{Binding CurrentEntity, Mode=TwoWay}"
+                <ListBox ItemsSource="{Binding NavItems}"
+                         SelectedItem="{Binding SelectedNav, Mode=TwoWay}"
                          Background="Transparent" BorderThickness="0"
-                         HorizontalContentAlignment="Stretch">
-                    <ListBox.ItemContainerStyle>
-                        <Style TargetType="ListBoxItem">
-                            <Setter Property="Padding" Value="10,7" />
-                            <Setter Property="Margin" Value="10,2" />
-                            <Setter Property="Cursor" Value="Hand" />
-                            <Setter Property="Template">
-                                <Setter.Value>
-                                    <ControlTemplate TargetType="ListBoxItem">
-                                        <Border x:Name="Bd" Background="Transparent" CornerRadius="6">
-                                            <ContentPresenter />
-                                        </Border>
-                                        <ControlTemplate.Triggers>
-                                            <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource PanelAltBrush}" />
-                                            </Trigger>
-                                            <Trigger Property="IsSelected" Value="True">
-                                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource PanelAltBrush}" />
-                                                <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
-                                            </Trigger>
-                                        </ControlTemplate.Triggers>
-                                    </ControlTemplate>
-                                </Setter.Value>
-                            </Setter>
-                        </Style>
-                    </ListBox.ItemContainerStyle>
+                         HorizontalContentAlignment="Stretch"
+                         ItemContainerStyle="{StaticResource AppNavItem}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="{Binding Icon}" FontSize="14" VerticalAlignment="Center" />
-                                <TextBlock Text="{Binding DisplayName}" Margin="10,0,0,0" VerticalAlignment="Center"
-                                           FontSize="13" />
-                            </StackPanel>
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Border Background="{DynamicResource WarningSoftBrush}" CornerRadius="9"
+                                            Padding="6,1" Margin="4,0,0,0"
+                                            Visibility="{Binding HasPending, Converter={StaticResource BoolToVisibility}}">
+                                        <TextBlock Text="{Binding PendingCount}" FontSize="10.5"
+                                                   Foreground="{DynamicResource WarningBrush}" />
+                                    </Border>
+                                    <Border Background="{DynamicResource DangerSoftBrush}" CornerRadius="9"
+                                            Padding="6,1" Margin="4,0,0,0"
+                                            Visibility="{Binding HasConflict, Converter={StaticResource BoolToVisibility}}">
+                                        <TextBlock Text="!" FontSize="10.5" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource DangerBrush}" />
+                                    </Border>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding Icon}" FontSize="14" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding DisplayName}" Margin="10,0,0,0" VerticalAlignment="Center"
+                                               FontSize="13" />
+                                </StackPanel>
+                            </DockPanel>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
@@ -87,33 +89,68 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <Border Grid.Row="0" Background="{StaticResource PanelBrush}"
-                    BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="20,14">
+            <!-- 顶栏 -->
+            <Border Grid.Row="0" Background="{DynamicResource PanelBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="24,13">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Right" Text="{Binding StatusMessage}"
-                               VerticalAlignment="Center" FontSize="12"
-                               Foreground="{StaticResource TextMutedBrush}" Margin="16,0,0,0" />
-                    <TextBlock Text="{Binding CurrentEntity.DisplayName}"
-                               FontSize="17" FontWeight="SemiBold"
-                               Foreground="{StaticResource TextBrush}" />
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Content="{Binding ThemeLabel}" Command="{Binding ToggleThemeCommand}"
+                                Style="{StaticResource AppButtonGhost}" Padding="8,4" FontSize="12"
+                                Margin="0,0,10,0"
+                                ToolTip="在深色 / 浅色（白色）主题之间切换" />
+                        <TextBlock Text="正在同步…" Foreground="{DynamicResource AccentBrush}" FontSize="12"
+                                   Margin="0,0,14,0" VerticalAlignment="Center"
+                                   Visibility="{Binding IsSyncing, Converter={StaticResource BoolToVisibility}}" />
+                        <TextBlock Text="{Binding StatusMessage}" FontSize="12" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource TextMutedBrush}" MaxWidth="440"
+                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding StatusMessage}" />
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="{Binding SelectedNav.DisplayName}"
+                                   FontSize="18" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextBrush}" />
+                        <TextBlock Text="{Binding SelectedNav.Subtitle}" FontSize="11.5" Margin="0,3,0,0"
+                                   Foreground="{DynamicResource TextMutedBrush}" />
+                    </StackPanel>
                 </DockPanel>
             </Border>
 
-            <ContentControl Grid.Row="1" Content="{Binding CurrentList}">
-                <ContentControl.ContentTemplate>
-                    <DataTemplate>
-                        <views:EntityListView />
-                    </DataTemplate>
-                </ContentControl.ContentTemplate>
-            </ContentControl>
+            <!-- 内容区：概览 / 列表 -->
+            <Grid Grid.Row="1">
+                <views:OverviewView Visibility="{Binding IsOverview, Converter={StaticResource BoolToVisibility}}" />
+                <ContentControl Content="{Binding CurrentList}"
+                                Visibility="{Binding IsEntityView, Converter={StaticResource BoolToVisibility}}">
+                    <ContentControl.ContentTemplate>
+                        <DataTemplate>
+                            <views:EntityListView />
+                        </DataTemplate>
+                    </ContentControl.ContentTemplate>
+                </ContentControl>
+            </Grid>
 
-            <Border Grid.Row="2" Background="{StaticResource PanelBrush}"
-                    BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="20,8">
+            <!-- 状态栏 -->
+            <Border Grid.Row="2" Background="{DynamicResource PanelBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="24,8">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Right" Text="提示：内容先存本地，确认无误后再点「推送」上传。"
-                               FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" />
-                    <TextBlock Text="{Binding CurrentList.PendingCount, StringFormat=待推送 {0} 条}"
-                               FontSize="11.5" Foreground="{StaticResource WarningBrush}" />
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding LastSyncLabel}" FontSize="11.5"
+                               VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}" />
+                    <StackPanel Orientation="Horizontal">
+                        <Border Background="{DynamicResource WarningSoftBrush}" CornerRadius="9" Padding="8,2"
+                                Margin="0,0,8,0" VerticalAlignment="Center"
+                                Visibility="{Binding OverviewNav.HasPending, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="{Binding OverviewNav.PendingCount, StringFormat=待推送 {0} 条}"
+                                       FontSize="11" Foreground="{DynamicResource WarningBrush}" />
+                        </Border>
+                        <Border Background="{DynamicResource DangerSoftBrush}" CornerRadius="9" Padding="8,2"
+                                Margin="0,0,8,0" VerticalAlignment="Center"
+                                Visibility="{Binding OverviewNav.HasConflict, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="{Binding OverviewNav.ConflictCount, StringFormat=冲突 {0} 条}"
+                                       FontSize="11" Foreground="{DynamicResource DangerBrush}" />
+                        </Border>
+                        <TextBlock Text="提示：内容先存本地，确认无误后再点「推送」上传。"
+                                   FontSize="11.5" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource TextMutedBrush}" />
+                    </StackPanel>
                 </DockPanel>
             </Border>
         </Grid>

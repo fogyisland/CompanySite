@@ -6,110 +6,185 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d"
-             Background="{StaticResource BgBrush}">
+             Background="{DynamicResource BgBrush}">
 
     <DockPanel Margin="20,16,20,12">
-        <!-- 工具条 -->
-        <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
+        <!-- 工具条：搜索 + 操作 -->
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
 
-            <TextBox Grid.Column="0" Style="{StaticResource AppTextBox}"
-                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=200}"
-                     ToolTip="搜索标题、slug 与字段内容" />
+                <Grid Grid.Column="0">
+                    <TextBox Style="{StaticResource AppTextBox}" Padding="10,7,30,7"
+                             Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=200}"
+                             ToolTip="搜索标题、slug 与字段内容" />
+                    <TextBlock Text="搜索标题、slug 或字段内容…" IsHitTestVisible="False"
+                               Margin="12,0,0,0" VerticalAlignment="Center"
+                               FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}"
+                               Visibility="{Binding SearchText, Converter={StaticResource EmptyStringToVisibility}}" />
+                    <Button Content="✕" HorizontalAlignment="Right" VerticalAlignment="Center"
+                            Style="{StaticResource AppButtonGhost}" Padding="6,1" FontSize="11"
+                            Margin="0,0,4,0" ToolTip="清空搜索"
+                            Click="ClearSearch_OnClick"
+                            Visibility="{Binding SearchText, Converter={StaticResource StringToVisibility}}" />
+                </Grid>
 
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="10,0,0,0">
-                <Button Content="新建" Click="CreateButton_OnClick"
-                        Style="{StaticResource AppButtonPrimary}" Margin="0,0,6,0" />
-                <Button Content="拉取" Click="PullButton_OnClick"
-                        Style="{StaticResource AppButton}" Margin="0,0,6,0"
-                        ToolTip="从网站拉取，覆盖本地（本地改动会保留并标为冲突）" />
-                <Button Content="推送" Click="PushButton_OnClick"
-                        Style="{StaticResource AppButton}" Margin="0,0,6,0"
-                        ToolTip="把本地改动上传到网站" />
-            </StackPanel>
-        </Grid>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="10,0,0,0">
+                    <Button Content="新建" Click="CreateButton_OnClick"
+                            Style="{StaticResource AppButtonPrimary}" Margin="0,0,6,0"
+                            IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}" />
+                    <Button Content="拉取" Click="PullButton_OnClick"
+                            Style="{StaticResource AppButton}" Margin="0,0,6,0"
+                            IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                            ToolTip="从网站拉取，覆盖本地（本地改动会保留并标为冲突）" />
+                    <Button Content="推送" Click="PushButton_OnClick"
+                            Style="{StaticResource AppButton}"
+                            IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
+                            ToolTip="把本地改动上传到网站" />
+                </StackPanel>
+            </Grid>
+
+            <!-- 筛选芯片 + 计数 -->
+            <DockPanel Margin="0,12,0,0">
+                <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" FontSize="11.5"
+                           Foreground="{DynamicResource TextMutedBrush}"
+                           Text="{Binding Items.Count, StringFormat=共 {0} 条}" />
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton Style="{StaticResource AppChip}" Content="全部" Tag="All"
+                                 IsChecked="{Binding IsFilterAll, Mode=OneWay}" Click="FilterChip_OnClick" />
+                    <RadioButton Style="{StaticResource AppChip}" Content="待推送" Tag="Pending"
+                                 IsChecked="{Binding IsFilterPending, Mode=OneWay}" Click="FilterChip_OnClick" />
+                    <RadioButton Style="{StaticResource AppChip}" Content="冲突" Tag="Conflict"
+                                 IsChecked="{Binding IsFilterConflict, Mode=OneWay}" Click="FilterChip_OnClick" />
+                    <RadioButton Style="{StaticResource AppChip}" Content="已同步" Tag="Synced"
+                                 IsChecked="{Binding IsFilterSynced, Mode=OneWay}" Click="FilterChip_OnClick" />
+                </StackPanel>
+            </DockPanel>
+        </StackPanel>
 
         <TextBlock DockPanel.Dock="Bottom" Text="{Binding StatusMessage}"
-                   FontSize="11.5" Foreground="{StaticResource TextMutedBrush}"
+                   FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}"
                    Margin="0,8,0,0" TextTrimming="CharacterEllipsis" />
 
         <Grid>
-            <!-- 空状态提示 -->
-            <TextBlock Text="还没有内容。点「拉取」从网站取，或点「新建」在本地写一条。"
-                       Foreground="{StaticResource TextMutedBrush}" FontSize="13"
-                       HorizontalAlignment="Center" VerticalAlignment="Center"
-                       IsHitTestVisible="False"
-                       Visibility="{Binding Items.Count, Converter={StaticResource CountToVisibility}}" />
-
             <ListView ItemsSource="{Binding Items}"
                       Style="{StaticResource AppListView}"
                       ItemContainerStyle="{StaticResource AppGridViewItem}"
                       MouseDoubleClick="ItemList_OnMouseDoubleClick"
-                      BorderBrush="{StaticResource BorderBrush}"
+                      BorderBrush="{DynamicResource BorderBrush}"
                       BorderThickness="1">
-            <ListView.View>
-                <GridView>
-                    <GridViewColumn Width="320" Header="标题">
-                        <GridViewColumn.CellTemplate>
-                            <DataTemplate>
-                                <StackPanel>
-                                    <TextBlock Text="{Binding Title}" FontSize="13.5"
-                                               Foreground="{StaticResource TextBrush}"
-                                               TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Text="{Binding Slug}" FontSize="11"
-                                               Foreground="{StaticResource TextMutedBrush}"
-                                               TextTrimming="CharacterEllipsis" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </GridViewColumn.CellTemplate>
-                    </GridViewColumn>
-                    <GridViewColumn Width="110" Header="状态">
-                        <GridViewColumn.CellTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding Status}" FontSize="12"
-                                           Foreground="{StaticResource TextMutedBrush}" />
-                            </DataTemplate>
-                        </GridViewColumn.CellTemplate>
-                    </GridViewColumn>
-                    <GridViewColumn Width="90" Header="同步">
-                        <GridViewColumn.CellTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding SyncText}" FontSize="12"
-                                           Foreground="{Binding Sync, Converter={StaticResource SyncStatusToBrush}}" />
-                            </DataTemplate>
-                        </GridViewColumn.CellTemplate>
-                    </GridViewColumn>
-                    <GridViewColumn Width="240" Header="操作">
-                        <GridViewColumn.CellTemplate>
-                            <DataTemplate>
-                                <StackPanel Orientation="Horizontal">
-                                    <Button Content="编辑" Style="{StaticResource AppButtonSmall}"
-                                            Margin="0,0,6,0"
-                                            Command="{Binding DataContext.EditCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                            CommandParameter="{Binding}" />
-                                    <Button Content="发布" Style="{StaticResource AppButtonSmall}"
-                                            Margin="0,0,6,0"
-                                            Visibility="{Binding DataContext.Definition.SupportsPublish, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVisibility}}"
-                                            Command="{Binding DataContext.PublishCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                            CommandParameter="{Binding}" />
-                                    <Button Content="撤稿" Style="{StaticResource AppButtonSmall}"
-                                            Margin="0,0,6,0"
-                                            Visibility="{Binding DataContext.Definition.SupportsPublish, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVisibility}}"
-                                            Command="{Binding DataContext.UnpublishCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                            CommandParameter="{Binding}" />
-                                    <Button Content="删除" Style="{StaticResource AppButtonSmall}"
-                                            Command="{Binding DataContext.DeleteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                            CommandParameter="{Binding}" />
-                                </StackPanel>
-                            </DataTemplate>
-                        </GridViewColumn.CellTemplate>
-                    </GridViewColumn>
-                </GridView>
-            </ListView.View>
+                <ListView.View>
+                    <GridView>
+                        <GridViewColumn Width="300" Header="标题">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Title}" FontSize="13.5"
+                                                   Foreground="{DynamicResource TextBrush}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Slug}" FontSize="11"
+                                                   Foreground="{DynamicResource TextMutedBrush}"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn Width="96" Header="状态">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Border CornerRadius="9" Padding="8,2" HorizontalAlignment="Left"
+                                            Background="{DynamicResource PanelAltBrush}"
+                                            Visibility="{Binding Status, Converter={StaticResource StringToVisibility}}">
+                                        <TextBlock Text="{Binding Status, Converter={StaticResource StatusToText}}"
+                                                   FontSize="11.5"
+                                                   Foreground="{Binding Status, Converter={StaticResource StatusToBrush}}" />
+                                    </Border>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn Width="104" Header="同步">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Ellipse Width="7" Height="7" VerticalAlignment="Center" Margin="0,0,6,0"
+                                                 Fill="{Binding Sync, Converter={StaticResource SyncStatusToBrush}}" />
+                                        <TextBlock Text="{Binding SyncText}" FontSize="12"
+                                                   Foreground="{Binding Sync, Converter={StaticResource SyncStatusToBrush}}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                        <GridViewColumn Width="330" Header="操作">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <WrapPanel Orientation="Horizontal">
+                                        <Button Content="编辑" Style="{StaticResource AppButtonSmall}"
+                                                Margin="0,0,6,2"
+                                                Visibility="{Binding Sync, Converter={StaticResource NotEqualsToVisibility}, ConverterParameter=Deleted}"
+                                                Command="{Binding DataContext.EditCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}" />
+                                        <Button Content="发布" Style="{StaticResource AppButtonSmall}"
+                                                Margin="0,0,6,2"
+                                                Visibility="{Binding DataContext.Definition.SupportsPublish, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVisibility}}"
+                                                Command="{Binding DataContext.PublishCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}" />
+                                        <Button Content="撤稿" Style="{StaticResource AppButtonSmall}"
+                                                Margin="0,0,6,2"
+                                                Visibility="{Binding DataContext.Definition.SupportsPublish, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BoolToVisibility}}"
+                                                Command="{Binding DataContext.UnpublishCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}" />
+                                        <Button Content="用服务器版本" Style="{StaticResource AppButtonSmall}"
+                                                Margin="0,0,6,2" ToolTip="冲突裁决：丢弃本地改动，采用服务器上的版本"
+                                                Visibility="{Binding Sync, Converter={StaticResource EqualsToVisibility}, ConverterParameter=Conflict}"
+                                                Command="{Binding DataContext.UseServerVersionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}" />
+                                        <Button Content="保留本地" Style="{StaticResource AppButtonSmall}"
+                                                Margin="0,0,6,2" ToolTip="冲突裁决：保留本地改动，下次推送覆盖服务器"
+                                                Visibility="{Binding Sync, Converter={StaticResource EqualsToVisibility}, ConverterParameter=Conflict}"
+                                                Command="{Binding DataContext.KeepLocalVersionCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}" />
+                                        <Button Content="删除" Style="{StaticResource AppButtonSmall}"
+                                                Margin="0,0,6,2"
+                                                Visibility="{Binding Sync, Converter={StaticResource NotEqualsToVisibility}, ConverterParameter=Deleted}"
+                                                Click="DeleteButton_OnClick" />
+                                        <Button Content="撤销删除" Style="{StaticResource AppButtonSmall}"
+                                                Margin="0,0,6,2" ToolTip="恢复这条内容，不再从网站删除"
+                                                Visibility="{Binding Sync, Converter={StaticResource EqualsToVisibility}, ConverterParameter=Deleted}"
+                                                Command="{Binding DataContext.RestoreCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}" />
+                                    </WrapPanel>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                    </GridView>
+                </ListView.View>
             </ListView>
+
+            <!-- 空状态 -->
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Visibility="{Binding Items.Count, Converter={StaticResource CountToVisibility}}">
+                <TextBlock Text="📭" FontSize="34" HorizontalAlignment="Center" />
+                <TextBlock Text="{Binding EmptyMessage}" FontSize="13" Margin="0,12,0,0"
+                           Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,16,0,0">
+                    <Button Content="拉取" Click="PullButton_OnClick" Style="{StaticResource AppButtonPrimary}"
+                            Margin="0,0,8,0" />
+                    <Button Content="新建" Click="CreateButton_OnClick" Style="{StaticResource AppButton}" />
+                </StackPanel>
+            </StackPanel>
+
+            <!-- 忙碌遮罩 -->
+            <Border Background="#B3000000" CornerRadius="6"
+                    Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <TextBlock Text="⏳" FontSize="30" HorizontalAlignment="Center" />
+                    <TextBlock Text="正在同步，请稍候…" FontSize="13" Margin="0,10,0,0"
+                               Foreground="{DynamicResource TextBrush}" HorizontalAlignment="Center" />
+                </StackPanel>
+            </Border>
         </Grid>
     </DockPanel>
 </UserControl>

@@ -8,10 +8,15 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
         Title="编辑内容"
-        Width="820" Height="680" MinWidth="640" MinHeight="480"
+        Width="880" Height="720" MinWidth="680" MinHeight="500"
         WindowStartupLocation="CenterOwner"
-        Background="{StaticResource BgBrush}"
-        Foreground="{StaticResource TextBrush}">
+        Background="{DynamicResource BgBrush}"
+        Foreground="{DynamicResource TextBrush}">
+
+    <Window.InputBindings>
+        <KeyBinding Key="S" Modifiers="Control" Command="{Binding SaveCommand}" />
+        <KeyBinding Key="S" Modifiers="Control+Shift" Command="{Binding SaveAndPushCommand}" />
+    </Window.InputBindings>
 
     <Window.Resources>
         <conv:FieldTemplateSelector x:Key="FieldTemplateSelector" />
@@ -28,6 +33,18 @@
 
         <DataTemplate x:Key="MultilineTemplate">
             <TextBox Style="{StaticResource AppTextBoxMultiline}" Height="140"
+                     FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="13"
+                     Text="{Binding TextValue, UpdateSourceTrigger=PropertyChanged}" />
+        </DataTemplate>
+
+        <DataTemplate x:Key="HtmlTemplate">
+            <TextBox Style="{StaticResource AppTextBoxMultiline}" Height="240"
+                     Text="{Binding TextValue, UpdateSourceTrigger=PropertyChanged}" />
+        </DataTemplate>
+
+        <DataTemplate x:Key="StringListTemplate">
+            <TextBox Style="{StaticResource AppTextBoxMultiline}" Height="110"
+                     FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="13"
                      Text="{Binding TextValue, UpdateSourceTrigger=PropertyChanged}" />
         </DataTemplate>
 
@@ -36,48 +53,69 @@
         </DataTemplate>
 
         <DataTemplate x:Key="SelectTemplate">
-            <ComboBox x:Name="OptionBox"
-                      ItemsSource="{Binding Field.Options}"
+            <ComboBox ItemsSource="{Binding Field.Options}"
                       SelectedValuePath="Value"
                       DisplayMemberPath="Label"
                       SelectedValue="{Binding TextValue, Mode=TwoWay}"
-                      Padding="8,5" />
+                      Style="{StaticResource AppComboBox}"
+                      HorizontalAlignment="Left" MinWidth="260" />
         </DataTemplate>
     </Window.Resources>
 
     <DockPanel>
         <!-- 顶部 -->
-        <Border DockPanel.Dock="Top" Background="{StaticResource PanelBrush}"
-                BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="20,14">
+        <Border DockPanel.Dock="Top" Background="{DynamicResource PanelBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="20,14">
             <DockPanel>
                 <Button DockPanel.Dock="Right" Content="关闭" Click="CloseButton_OnClick"
-                        Style="{StaticResource AppButton}" />
-                <StackPanel>
-                    <TextBlock Text="{Binding Definition.DisplayName}" FontSize="16" FontWeight="SemiBold"
-                               Foreground="{StaticResource TextBrush}" />
+                        VerticalAlignment="Top" Style="{StaticResource AppButton}" />
+                <Border DockPanel.Dock="Left" Width="40" Height="40" CornerRadius="10"
+                        Background="{DynamicResource PanelAltBrush}" Margin="0,0,12,0"
+                        VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Definition.Icon}" FontSize="19"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <StackPanel VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding Definition.DisplayName}" FontSize="16" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
+                        <Border Background="{DynamicResource PanelAltBrush}" CornerRadius="9"
+                                Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Item.SyncText}" FontSize="11"
+                                       Foreground="{Binding Item.Sync, Converter={StaticResource SyncStatusToBrush}}" />
+                        </Border>
+                    </StackPanel>
                     <TextBlock Text="{Binding Item.Title}" FontSize="12" Margin="0,3,0,0"
-                               Foreground="{StaticResource TextMutedBrush}" />
+                               Foreground="{DynamicResource TextMutedBrush}"
+                               TextTrimming="CharacterEllipsis" MaxWidth="620"
+                               HorizontalAlignment="Left" />
                 </StackPanel>
             </DockPanel>
         </Border>
 
         <!-- 底部操作 -->
-        <Border DockPanel.Dock="Bottom" Background="{StaticResource PanelBrush}"
-                BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="20,10">
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource PanelBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="20,10">
             <DockPanel>
                 <TextBlock DockPanel.Dock="Right" Text="{Binding StatusMessage}" VerticalAlignment="Center"
-                           FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" Margin="16,0,0,0"
+                           FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="16,0,0,0"
                            TextTrimming="CharacterEllipsis" />
                 <StackPanel Orientation="Horizontal">
                     <Button Content="保存到本地" Click="SaveButton_OnClick"
-                            Style="{StaticResource AppButton}" Margin="0,0,8,0" />
+                            Style="{StaticResource AppButton}" Margin="0,0,8,0"
+                            ToolTip="Ctrl+S"
+                            IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}" />
                     <Button Content="保存并推送" Click="SaveAndPushButton_OnClick"
-                            Style="{StaticResource AppButtonPrimary}" Margin="0,0,8,0" />
+                            Style="{StaticResource AppButtonPrimary}" Margin="0,0,8,0"
+                            ToolTip="Ctrl+Shift+S"
+                            IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}" />
                     <Button Content="发布" Click="PublishButton_OnClick"
                             Style="{StaticResource AppButton}" Margin="0,0,8,0"
+                            IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
                             Visibility="{Binding Definition.SupportsPublish, Converter={StaticResource BoolToVisibility}}" />
                     <Button Content="撤稿" Click="UnpublishButton_OnClick"
                             Style="{StaticResource AppButton}" Margin="0,0,8,0"
+                            IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
                             Visibility="{Binding Definition.SupportsPublish, Converter={StaticResource BoolToVisibility}}" />
                 </StackPanel>
             </DockPanel>
@@ -88,8 +126,17 @@
             <ItemsControl ItemsSource="{Binding Rows}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <StackPanel Margin="0,0,0,14">
-                            <TextBlock Text="{Binding Field.Label}" Style="{StaticResource AppLabel}" />
+                        <StackPanel Margin="0,0,0,16">
+                            <DockPanel Margin="0,0,0,4">
+                                <Border DockPanel.Dock="Right" Background="{DynamicResource AccentSoftBrush}"
+                                        CornerRadius="8" Padding="6,1"
+                                        Visibility="{Binding Field.Required, Converter={StaticResource BoolToVisibility}}">
+                                    <TextBlock Text="必填" FontSize="10.5"
+                                               Foreground="{DynamicResource AccentBrush}" />
+                                </Border>
+                                <TextBlock Text="{Binding Field.Label}" Style="{StaticResource AppLabel}"
+                                           Margin="0" VerticalAlignment="Center" />
+                            </DockPanel>
                             <ContentControl Content="{Binding}"
                                             ContentTemplateSelector="{StaticResource FieldTemplateSelector}" />
                             <TextBlock Text="{Binding Field.Hint}" Style="{StaticResource AppHint}"
