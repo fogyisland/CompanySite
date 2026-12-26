@@ -18,6 +18,15 @@
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.11" />
+    <!-- 富文本编辑器用系统自带的 WebView2 运行时（Windows 10/11 一般都有） -->
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.864.35" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 富文本编辑器页面资源：随程序输出，通过虚拟域名 editor.local 加载 -->
+    <Content Include="Editor\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
 
 </Project>

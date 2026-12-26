@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>富文本编辑器</title>
+<link rel="stylesheet" href="editor.css">
+</head>
+<body class="dark">
+  <div id="scroll">
+    <div id="paper" class="paper" contenteditable="true" spellcheck="false"
+         data-placeholder="在这里开始撰写正文…"></div>
+    <textarea id="sourceArea" class="source-area" spellcheck="false" hidden></textarea>
+  </div>
+
+  <!-- 插入链接 -->
+  <div id="linkDialog" class="dialog-backdrop" hidden>
+    <div class="dialog">
+      <div class="dialog-title">插入链接</div>
+      <label class="dialog-row">
+        <span>链接文字</span>
+        <input id="linkText" type="text" placeholder="显示的文字（留空则用链接地址）">
+      </label>
+      <label class="dialog-row">
+        <span>链接地址</span>
+        <input id="linkUrl" type="text" placeholder="https://example.com 或 /path">
+      </label>
+      <div id="linkError" class="dialog-error" hidden></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn" id="linkCancel">取消</button>
+        <button type="button" class="btn primary" id="linkOk">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 插入图片 -->
+  <div id="imageDialog" class="dialog-backdrop" hidden>
+    <div class="dialog">
+      <div class="dialog-title">插入图片</div>
+      <label class="dialog-row">
+        <span>图片地址</span>
+        <input id="imageUrl" type="text" placeholder="https://example.com/a.png 或 /uploads/a.png">
+      </label>
+      <label class="dialog-row">
+        <span>图片说明（alt）</span>
+        <input id="imageAlt" type="text" placeholder="可选，用于无障碍与图片加载失败时显示">
+      </label>
+      <div id="imageError" class="dialog-error" hidden></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn" id="imageCancel">取消</button>
+        <button type="button" class="btn primary" id="imageOk">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 插入表格 -->
+  <div id="tableDialog" class="dialog-backdrop" hidden>
+    <div class="dialog">
+      <div class="dialog-title">插入表格</div>
+      <label class="dialog-row dialog-row-inline">
+        <span>数据行数</span>
+        <input id="tableRows" type="number" min="1" max="50" value="3">
+        <span>列数</span>
+        <input id="tableCols" type="number" min="1" max="12" value="3">
+      </label>
+      <div class="dialog-hint">会自动带上一行表头，单元格可以直接点击编辑。</div>
+      <div id="tableError" class="dialog-error" hidden></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn" id="tableCancel">取消</button>
+        <button type="button" class="btn primary" id="tableOk">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="editor.js"></script>
+</body>
+</html>

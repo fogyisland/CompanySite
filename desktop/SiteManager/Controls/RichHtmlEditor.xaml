@@ -1,0 +1,390 @@
+<UserControl x:Class="SiteManager.Controls.RichHtmlEditor"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+             Focusable="False"
+             Foreground="{DynamicResource TextBrush}">
+
+    <UserControl.Resources>
+        <!-- 工具栏小按钮（透明底，悬停亮边框） -->
+        <Style x:Key="RibbonButton" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="6,3" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="5" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource PanelBrush}" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.4" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 工具栏开关按钮（加粗、斜体、对齐等，选中时高亮） -->
+        <Style x:Key="RibbonToggle" TargetType="ToggleButton">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="6,3" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="5" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.4" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 调色板色块 -->
+        <Style x:Key="ColorSwatch" TargetType="Button">
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="Margin" Value="0,0,2,2" />
+            <Setter Property="Padding" Value="2" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="4" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource PanelAltBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="RibbonGroupLabel" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+            <Setter Property="FontSize" Value="10.5" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,2,0,0" />
+        </Style>
+
+        <Style x:Key="RibbonSeparator" TargetType="Border">
+            <Setter Property="Width" Value="1" />
+            <Setter Property="Background" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="Margin" Value="6,5,6,2" />
+        </Style>
+    </UserControl.Resources>
+
+    <Border Background="{DynamicResource PanelBrush}"
+            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8">
+        <Grid>
+        <DockPanel>
+            <!-- ==================== 工具栏（类似 Word 的功能区） ==================== -->
+            <Border x:Name="RibbonBand" DockPanel.Dock="Top"
+                    Background="{DynamicResource PanelAltBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"
+                    CornerRadius="7,7,0,0"
+                    Padding="6,5,6,3">
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                              Focusable="False">
+                    <StackPanel Orientation="Horizontal">
+
+                        <!-- 撤销 / 重做 -->
+                        <StackPanel Margin="2,0,0,0">
+                            <StackPanel Orientation="Horizontal" Height="28">
+                                <Button Content="↶" FontSize="15" Tag="undo"
+                                        Click="CommandButton_OnClick"
+                                        Style="{StaticResource RibbonButton}" Padding="7,0"
+                                        ToolTip="撤销 (Ctrl+Z)" />
+                                <Button Content="↷" FontSize="15" Tag="redo"
+                                        Click="CommandButton_OnClick"
+                                        Style="{StaticResource RibbonButton}" Padding="7,0"
+                                        ToolTip="重做 (Ctrl+Y)" />
+                            </StackPanel>
+                            <TextBlock Text="撤销" Style="{StaticResource RibbonGroupLabel}" />
+                        </StackPanel>
+
+                        <Border Style="{StaticResource RibbonSeparator}" />
+
+                        <!-- 字体 -->
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal" Height="28">
+                                <ComboBox x:Name="FontFamilyCombo" Width="104" MinHeight="24"
+                                          FontSize="12"
+                                          Style="{StaticResource AppComboBox}"
+                                          SelectionChanged="FontFamilyCombo_OnSelectionChanged"
+                                          ToolTip="字体">
+                                    <ComboBoxItem Content="系统默认" Tag="" />
+                                    <ComboBoxItem Content="微软雅黑" Tag="Microsoft YaHei" />
+                                    <ComboBoxItem Content="宋体" Tag="SimSun" />
+                                    <ComboBoxItem Content="黑体" Tag="SimHei" />
+                                    <ComboBoxItem Content="楷体" Tag="KaiTi" />
+                                    <ComboBoxItem Content="仿宋" Tag="FangSong" />
+                                    <ComboBoxItem Content="Arial" Tag="Arial" />
+                                    <ComboBoxItem Content="Segoe UI" Tag="Segoe UI" />
+                                    <ComboBoxItem Content="Georgia" Tag="Georgia" />
+                                    <ComboBoxItem Content="Times New Roman" Tag="Times New Roman" />
+                                    <ComboBoxItem Content="Consolas" Tag="Consolas" />
+                                </ComboBox>
+                                <ComboBox x:Name="FontSizeCombo" Width="58" MinHeight="24" Margin="4,0,0,0"
+                                          FontSize="12"
+                                          Style="{StaticResource AppComboBox}"
+                                          SelectionChanged="FontSizeCombo_OnSelectionChanged"
+                                          ToolTip="字号（像素）">
+                                    <ComboBoxItem Content="12" Tag="12" />
+                                    <ComboBoxItem Content="13" Tag="13" />
+                                    <ComboBoxItem Content="14" Tag="14" />
+                                    <ComboBoxItem Content="16" Tag="16" />
+                                    <ComboBoxItem Content="18" Tag="18" />
+                                    <ComboBoxItem Content="20" Tag="20" />
+                                    <ComboBoxItem Content="22" Tag="22" />
+                                    <ComboBoxItem Content="24" Tag="24" />
+                                    <ComboBoxItem Content="28" Tag="28" />
+                                    <ComboBoxItem Content="32" Tag="32" />
+                                    <ComboBoxItem Content="36" Tag="36" />
+                                    <ComboBoxItem Content="42" Tag="42" />
+                                    <ComboBoxItem Content="48" Tag="48" />
+                                </ComboBox>
+
+                                <ToggleButton x:Name="BoldToggle" Content="B" FontWeight="Bold" Tag="bold"
+                                              Click="FormatToggle_OnClick"
+                                              Style="{StaticResource RibbonToggle}" Margin="6,0,0,0"
+                                              ToolTip="加粗 (Ctrl+B)" />
+                                <ToggleButton x:Name="ItalicToggle" Content="I" FontStyle="Italic"
+                                              FontFamily="Georgia" Tag="italic"
+                                              Click="FormatToggle_OnClick"
+                                              Style="{StaticResource RibbonToggle}" Margin="1,0,0,0"
+                                              ToolTip="斜体 (Ctrl+I)" />
+                                <ToggleButton x:Name="UnderlineToggle" Content="U" Tag="underline"
+                                              Click="FormatToggle_OnClick"
+                                              Style="{StaticResource RibbonToggle}" Margin="1,0,0,0"
+                                              ToolTip="下划线 (Ctrl+U)" />
+                                <ToggleButton x:Name="StrikeToggle" Content="S" Tag="strikeThrough"
+                                              Click="FormatToggle_OnClick"
+                                              Style="{StaticResource RibbonToggle}" Margin="1,0,0,0"
+                                              ToolTip="删除线" />
+
+                                <Button x:Name="TextColorButton" Click="TextColorButton_OnClick"
+                                        Style="{StaticResource RibbonButton}" ToolTip="字体颜色"
+                                        Padding="5,1" Margin="3,0,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="A" FontWeight="SemiBold" FontSize="12"
+                                                   HorizontalAlignment="Center" />
+                                        <Border x:Name="TextColorBar" Height="3" Width="14"
+                                                CornerRadius="1" Background="#1f2328" Margin="0,1,0,0" />
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="HighlightColorButton" Click="HighlightColorButton_OnClick"
+                                        Style="{StaticResource RibbonButton}" ToolTip="文本高亮"
+                                        Padding="5,1" Margin="1,0,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="高亮" FontSize="10.5" HorizontalAlignment="Center" />
+                                        <Border x:Name="HighlightColorBar" Height="3" Width="20"
+                                                CornerRadius="1" Background="Transparent" Margin="0,1,0,0"
+                                                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0.5" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Content="清除" Tag="clearFormatting"
+                                        Click="CommandButton_OnClick"
+                                        Style="{StaticResource RibbonButton}" Margin="2,0,0,0"
+                                        ToolTip="清除所选文字的格式（字体、颜色、链接等）" />
+                            </StackPanel>
+                            <TextBlock Text="字体" Style="{StaticResource RibbonGroupLabel}" />
+                        </StackPanel>
+
+                        <Border Style="{StaticResource RibbonSeparator}" />
+
+                        <!-- 段落 -->
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal" Height="28">
+                                <ComboBox x:Name="BlockStyleCombo" Width="82" MinHeight="24" FontSize="12"
+                                          Style="{StaticResource AppComboBox}"
+                                          SelectionChanged="BlockStyleCombo_OnSelectionChanged"
+                                          ToolTip="段落样式">
+                                    <ComboBoxItem Content="正文" Tag="p" />
+                                    <ComboBoxItem Content="标题 1" Tag="h1" />
+                                    <ComboBoxItem Content="标题 2" Tag="h2" />
+                                    <ComboBoxItem Content="标题 3" Tag="h3" />
+                                    <ComboBoxItem Content="引用" Tag="blockquote" />
+                                    <ComboBoxItem Content="代码块" Tag="pre" />
+                                </ComboBox>
+
+                                <ToggleButton x:Name="AlignLeftToggle" Content="左" Tag="justifyLeft"
+                                              Click="FormatToggle_OnClick"
+                                              Style="{StaticResource RibbonToggle}" Margin="6,0,0,0"
+                                              ToolTip="左对齐" />
+                                <ToggleButton x:Name="AlignCenterToggle" Content="中" Tag="justifyCenter"
+                                              Click="FormatToggle_OnClick"
+                                              Style="{StaticResource RibbonToggle}" Margin="1,0,0,0"
+                                              ToolTip="居中" />
+                                <ToggleButton x:Name="AlignRightToggle" Content="右" Tag="justifyRight"
+                                              Click="FormatToggle_OnClick"
+                                              Style="{StaticResource RibbonToggle}" Margin="1,0,0,0"
+                                              ToolTip="右对齐" />
+                                <ToggleButton x:Name="AlignJustifyToggle" Content="两端" Tag="justifyFull"
+                                              Click="FormatToggle_OnClick"
+                                              Style="{StaticResource RibbonToggle}" Margin="1,0,0,0"
+                                              ToolTip="两端对齐" />
+
+                                <ToggleButton x:Name="BulletToggle" Content="•" Tag="insertUnorderedList"
+                                              Click="FormatToggle_OnClick"
+                                              Style="{StaticResource RibbonToggle}" Margin="4,0,0,0"
+                                              ToolTip="项目符号列表" />
+                                <ToggleButton x:Name="NumberedToggle" Content="1." Tag="insertOrderedList"
+                                              Click="FormatToggle_OnClick"
+                                              Style="{StaticResource RibbonToggle}" Margin="1,0,0,0"
+                                              ToolTip="编号列表" />
+
+                                <Button Content="⇤" Tag="outdent" Click="CommandButton_OnClick"
+                                        Style="{StaticResource RibbonButton}" Margin="4,0,0,0"
+                                        ToolTip="减少缩进" />
+                                <Button Content="⇥" Tag="indent" Click="CommandButton_OnClick"
+                                        Style="{StaticResource RibbonButton}" Margin="1,0,0,0"
+                                        ToolTip="增加缩进" />
+                                <Button Content="❝" FontSize="13" Tag="blockquote"
+                                        Click="QuoteButton_OnClick"
+                                        Style="{StaticResource RibbonButton}" Margin="2,0,0,0"
+                                        ToolTip="引用段落" />
+                                <Button Content="―" Tag="insertHorizontalRule" Click="CommandButton_OnClick"
+                                        Style="{StaticResource RibbonButton}" Margin="1,0,0,0"
+                                        ToolTip="插入分隔线" />
+                            </StackPanel>
+                            <TextBlock Text="段落" Style="{StaticResource RibbonGroupLabel}" />
+                        </StackPanel>
+
+                        <Border Style="{StaticResource RibbonSeparator}" />
+
+                        <!-- 插入 -->
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal" Height="28">
+                                <Button Content="链接" Tag="link" Click="CommandButton_OnClick"
+                                        Style="{StaticResource RibbonButton}" ToolTip="插入链接" />
+                                <Button Content="图片" Tag="image" Click="CommandButton_OnClick"
+                                        Style="{StaticResource RibbonButton}" Margin="1,0,0,0"
+                                        ToolTip="插入图片（填写图片地址）" />
+                                <Button Content="表格" Tag="table" Click="CommandButton_OnClick"
+                                        Style="{StaticResource RibbonButton}" Margin="1,0,0,0"
+                                        ToolTip="插入表格" />
+                            </StackPanel>
+                            <TextBlock Text="插入" Style="{StaticResource RibbonGroupLabel}" />
+                        </StackPanel>
+
+                        <Border Style="{StaticResource RibbonSeparator}" />
+
+                        <!-- 视图 -->
+                        <StackPanel Margin="0,0,2,0">
+                            <StackPanel Orientation="Horizontal" Height="28">
+                                <ToggleButton x:Name="SourceToggle" Content="源码" Tag="source"
+                                              Click="SourceToggle_OnClick"
+                                              Style="{StaticResource RibbonToggle}"
+                                              ToolTip="在所见即所得与 HTML 源码之间切换" />
+                            </StackPanel>
+                            <TextBlock Text="视图" Style="{StaticResource RibbonGroupLabel}" />
+                        </StackPanel>
+
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+
+            <!-- ==================== 底部状态条 ==================== -->
+            <Border DockPanel.Dock="Bottom" Background="{DynamicResource PanelAltBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
+                    CornerRadius="0,0,7,7" Padding="10,4">
+                <DockPanel>
+                    <TextBlock x:Name="StatusText" DockPanel.Dock="Right"
+                               Text="所见即所得 · 选中文字后用上方工具栏排版"
+                               FontSize="11" Foreground="{DynamicResource TextMutedBrush}"
+                               VerticalAlignment="Center" Margin="12,0,0,0" />
+                    <TextBlock x:Name="StatsText" Text="字数 0 · 字符 0" FontSize="11"
+                               Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
+                </DockPanel>
+            </Border>
+
+            <!-- ==================== 编辑区域 ==================== -->
+            <Grid Background="{DynamicResource PanelAltBrush}">
+                <wv2:WebView2 x:Name="Browser" />
+                <!-- WebView2 运行时缺失时的退路：直接改 HTML 源码 -->
+                <TextBox x:Name="FallbackBox" Visibility="Collapsed"
+                         Style="{StaticResource AppTextBoxMultiline}"
+                         FontSize="12.5" Padding="12"
+                         AcceptsReturn="True" AcceptsTab="True"
+                         HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" />
+            </Grid>
+        </DockPanel>
+
+        <!-- 调色板弹层（不在布局里占位置） -->
+        <Popup x:Name="TextColorPopup" PlacementTarget="{Binding ElementName=TextColorButton}"
+               Placement="Bottom" StaysOpen="False" AllowsTransparency="True" Focusable="False">
+            <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="8" Padding="8" Margin="0,4,6,0">
+                <StackPanel>
+                    <TextBlock Text="字体颜色" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"
+                               Margin="2,0,0,6" />
+                    <WrapPanel x:Name="TextColorPalette" Width="182" />
+                </StackPanel>
+            </Border>
+        </Popup>
+        <Popup x:Name="HighlightColorPopup" PlacementTarget="{Binding ElementName=HighlightColorButton}"
+               Placement="Bottom" StaysOpen="False" AllowsTransparency="True" Focusable="False">
+            <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="8" Padding="8" Margin="0,4,6,0">
+                <StackPanel>
+                    <TextBlock Text="文本高亮" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"
+                               Margin="2,0,0,6" />
+                    <WrapPanel x:Name="HighlightPalette" Width="182" />
+                </StackPanel>
+            </Border>
+        </Popup>
+        </Grid>
+    </Border>
+</UserControl>

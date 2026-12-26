@@ -1,0 +1,333 @@
+/* 富文本编辑器页面样式：
+   编辑区始终是「白纸黑字」（文章最终发布在浅色网站上），
+   纸张外面的画布背景跟随 WPF 应用主题（body.dark / body.light）。 */
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  background: #e6eaef;
+  color: #1f2328;
+}
+
+body.light {
+  background: #e6eaef;
+}
+
+body.dark {
+  background: #1b2027;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+#scroll {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 14px 18px 26px;
+}
+
+/* 滚动条：细条，跟随画布明暗 */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #b6bec8;
+  border-radius: 5px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+body.dark ::-webkit-scrollbar-thumb {
+  background: #4a5562;
+  border-radius: 5px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+/* ==================== 纸张 ==================== */
+
+.paper {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 860px;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 34px 44px 60px;
+  background: #ffffff;
+  color: #1f2328;
+  border-radius: 4px;
+  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.18);
+  outline: none;
+  font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+  font-size: 16px;
+  line-height: 1.78;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
+
+.paper:empty::before {
+  content: attr(data-placeholder);
+  color: #9aa4af;
+  pointer-events: none;
+}
+
+/* 正文里常见元素的排版基线（内容自带的行内样式会覆盖这里） */
+.paper h1 {
+  font-size: 28px;
+  line-height: 1.35;
+  margin: 22px 0 12px;
+  font-weight: 700;
+}
+
+.paper h2 {
+  font-size: 24px;
+  line-height: 1.4;
+  margin: 20px 0 10px;
+  font-weight: 700;
+}
+
+.paper h3 {
+  font-size: 20px;
+  line-height: 1.45;
+  margin: 16px 0 8px;
+  font-weight: 600;
+}
+
+.paper h4 {
+  font-size: 18px;
+  line-height: 1.5;
+  margin: 14px 0 6px;
+  font-weight: 600;
+}
+
+.paper p {
+  margin: 0 0 12px;
+}
+
+.paper ul,
+.paper ol {
+  margin: 0 0 12px;
+  padding-left: 26px;
+}
+
+.paper li {
+  margin: 3px 0;
+}
+
+.paper blockquote {
+  margin: 12px 0;
+  padding: 4px 0 4px 14px;
+  border-left: 3px solid #d0d7de;
+  color: #57606a;
+}
+
+.paper pre {
+  margin: 12px 0;
+  padding: 12px 14px;
+  background: #f6f8fa;
+  border: 1px solid #e1e5ea;
+  border-radius: 6px;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 13.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-x: auto;
+}
+
+.paper code {
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 0.92em;
+  background: #f0f2f5;
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.paper pre code {
+  background: transparent;
+  padding: 0;
+  font-size: inherit;
+}
+
+.paper a {
+  color: #0969da;
+  text-decoration: underline;
+}
+
+.paper img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
+
+.paper table {
+  border-collapse: collapse;
+  max-width: 100%;
+}
+
+.paper hr {
+  border: none;
+  border-top: 1px solid #d0d7de;
+  margin: 18px 0;
+}
+
+/* ==================== 源码模式 ==================== */
+
+.source-area {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  max-width: 860px;
+  height: calc(100vh - 42px);
+  min-height: 420px;
+  margin: 0 auto;
+  padding: 28px 36px;
+  background: #ffffff;
+  color: #1f2328;
+  border: none;
+  outline: none;
+  resize: none;
+  border-radius: 4px;
+  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.18);
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 13.5px;
+  line-height: 1.65;
+  white-space: pre;
+  overflow-x: auto;
+  tab-size: 2;
+}
+
+/* ==================== 对话框 ==================== */
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 32, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
+}
+
+.dialog {
+  box-sizing: border-box;
+  width: 380px;
+  max-width: 86vw;
+  background: #ffffff;
+  color: #1f2328;
+  border-radius: 10px;
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.32);
+  padding: 18px 20px 16px;
+  font-size: 13px;
+}
+
+.dialog-title {
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.dialog-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+  color: #57606a;
+}
+
+.dialog-row span {
+  font-size: 12px;
+}
+
+.dialog-row input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  font-size: 13px;
+  color: #1f2328;
+  background: #ffffff;
+  outline: none;
+  font-family: inherit;
+}
+
+.dialog-row input:focus {
+  border-color: #0969da;
+  box-shadow: 0 0 0 2px rgba(9, 105, 218, 0.15);
+}
+
+.dialog-row-inline {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.dialog-row-inline span {
+  white-space: nowrap;
+}
+
+.dialog-row-inline input {
+  width: 64px;
+}
+
+.dialog-hint {
+  font-size: 12px;
+  color: #8c959f;
+  margin: 0 0 10px;
+}
+
+.dialog-error {
+  color: #cf222e;
+  font-size: 12px;
+  margin: 0 0 8px;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.btn {
+  border: 1px solid #d0d7de;
+  background: #f6f8fa;
+  color: #1f2328;
+  border-radius: 6px;
+  padding: 6px 14px;
+  font-size: 12.5px;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.btn:hover {
+  border-color: #0969da;
+}
+
+.btn.primary {
+  background: #0969da;
+  border-color: #0969da;
+  color: #ffffff;
+}
+
+.btn.primary:hover {
+  background: #1f6feb;
+}

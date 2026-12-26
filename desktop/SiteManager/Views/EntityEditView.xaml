@@ -3,12 +3,13 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:SiteManager.ViewModels"
         xmlns:conv="clr-namespace:SiteManager.Converters"
+        xmlns:controls="clr-namespace:SiteManager.Controls"
         d:DataContext="{d:DesignInstance Type=vm:EntityEditViewModel}"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
         Title="编辑内容"
-        Width="880" Height="720" MinWidth="680" MinHeight="500"
+        Width="1160" Height="840" MinWidth="980" MinHeight="600"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource BgBrush}"
         Foreground="{DynamicResource TextBrush}">
@@ -38,8 +39,10 @@
         </DataTemplate>
 
         <DataTemplate x:Key="HtmlTemplate">
-            <TextBox Style="{StaticResource AppTextBoxMultiline}" Height="240"
-                     Text="{Binding TextValue, UpdateSourceTrigger=PropertyChanged}" />
+            <controls:RichHtmlEditor Height="480"
+                                     Html="{Binding TextValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     SaveRequested="RichEditor_OnSaveRequested"
+                                     SaveAndPushRequested="RichEditor_OnSaveAndPushRequested" />
         </DataTemplate>
 
         <DataTemplate x:Key="StringListTemplate">

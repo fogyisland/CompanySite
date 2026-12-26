@@ -13,6 +13,22 @@ public partial class EntityEditView : Window
         WindowThemeHelper.Attach(this);
     }
 
+    private void RichEditor_OnSaveRequested(object? sender, EventArgs e)
+    {
+        if (DataContext is EntityEditViewModel viewModel)
+        {
+            viewModel.SaveCommand.Execute(null);
+        }
+    }
+
+    private async void RichEditor_OnSaveAndPushRequested(object? sender, EventArgs e)
+    {
+        if (DataContext is EntityEditViewModel viewModel)
+        {
+            await viewModel.SaveAndPushCommand.ExecuteAsync(null);
+        }
+    }
+
     private void SaveButton_OnClick(object sender, RoutedEventArgs e)
     {
         if (DataContext is EntityEditViewModel viewModel)
