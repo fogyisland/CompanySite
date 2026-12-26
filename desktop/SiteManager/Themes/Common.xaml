@@ -469,6 +469,7 @@
         <Setter Property="Padding" Value="10,7" />
         <Setter Property="Margin" Value="10,2" />
         <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="Template">
             <Setter.Value>
