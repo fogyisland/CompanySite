@@ -348,6 +348,7 @@ async function createTablesIfNotExist() {
       image_dark_bg INT DEFAULT 0,
       is_shared_code INT DEFAULT 0,
       repo_urls JSON,
+      tags JSON,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
     )`,
@@ -587,6 +588,7 @@ async function createTablesIfNotExist() {
       content_html MEDIUMTEXT,
       cover_image VARCHAR(500),
       category VARCHAR(50),
+      tags JSON,
       is_pinned TINYINT(1) DEFAULT 0,
       status ENUM('draft','published') DEFAULT 'draft',
       view_count INT(11) DEFAULT 0,
@@ -653,6 +655,33 @@ async function createTablesIfNotExist() {
       UNIQUE KEY uniq_software_mac (software_name, mac_address),
       INDEX idx_mac_address (mac_address),
       INDEX idx_expire_date (expire_date)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    // ============ 分类 / 标签：受控词表（2026-12-26）============
+    //
+    // categories.name 与 products.category / news.category 的取值对应 ——
+    // 注意是**按显示名引用**，不是外键：前台页面直接读 products.category /
+    // news.category 展示与筛选，改成外键会连带改前台，收益不抵风险。
+    // slug 是稳定标识（唯一），改名由 routes/content-admin.js 同步更新引用。
+    `CREATE TABLE IF NOT EXISTS categories (
+      id INT PRIMARY KEY AUTO_INCREMENT,
+      name VARCHAR(100) NOT NULL,
+      slug VARCHAR(100) NOT NULL,
+      type ENUM('products','news','both') DEFAULT 'both',
+      sort_order INT DEFAULT 0,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY uk_categories_slug (slug),
+      INDEX idx_categories_type_sort (type, sort_order)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    // tags：全局唯一的标签词表。products.tags / news.tags 存的是**这里的 slug**
+    // （不是 name），JSON 数组形态。
+    `CREATE TABLE IF NOT EXISTS tags (
+      id INT PRIMARY KEY AUTO_INCREMENT,
+      name VARCHAR(60) NOT NULL,
+      slug VARCHAR(60) NOT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY uk_tags_slug (slug)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
   ];
 
@@ -717,9 +746,23 @@ async function createTablesIfNotExist() {
     "ALTER TABLE products ADD COLUMN repo_urls JSON",
     "ALTER TABLE products ADD COLUMN is_shared_code INT DEFAULT 0",
     "ALTER TABLE products ADD COLUMN is_course INT DEFAULT 0",
-    "ALTER TABLE products ADD COLUMN status TINYINT(1) NOT NULL DEFAULT 1"
+    "ALTER TABLE products ADD COLUMN status TINYINT(1) NOT NULL DEFAULT 1",
+    // 标签列（2026-12-26）：JSON 数组，元素是 tags 表的 slug。
+    "ALTER TABLE products ADD COLUMN tags JSON"
   ];
   for (const sql of productAlterStatements) {
+    try {
+      await getPool().query(sql);
+    } catch (e) {
+      if (!e.message.includes('Duplicate column')) throw e;
+    }
+  }
+
+  // ALTER statements for news (2026-12-26：标签列)
+  const newsAlterStatements = [
+    "ALTER TABLE news ADD COLUMN tags JSON"
+  ];
+  for (const sql of newsAlterStatements) {
     try {
       await getPool().query(sql);
     } catch (e) {

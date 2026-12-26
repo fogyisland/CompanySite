@@ -9,6 +9,7 @@
 const { getPool, query } = require('./pool');
 
 const { assertSafeImageUrl } = require('../lib/settings-policy');
+const { parseTagsJson, serializeTags } = require('../lib/taxonomy-policy');
 
 // Transaction helper: runs `fn(conn)` inside a single MySQL connection with
 // begin/commit/rollback. The connection is released back to the pool even on
@@ -65,6 +66,7 @@ async function getAllProducts() {
     isCourse: row.is_course === 1,
     isSharedCode: row.is_shared_code === 1,
     repoUrls: parseRepoUrls(row.repo_urls),
+    tags: parseTagsJson(row.tags),
     status: mapProductStatus(row.status),
     createdAt: row.created_at,
     updatedAt: row.updated_at
@@ -141,6 +143,7 @@ async function getProductsPaginated({ isCourse, search, category, page, pageSize
     isCourse: row.is_course === 1,
     isSharedCode: row.is_shared_code === 1,
     repoUrls: parseRepoUrls(row.repo_urls),
+    tags: parseTagsJson(row.tags),
     status: mapProductStatus(row.status),
     createdAt: row.created_at,
     updatedAt: row.updated_at
@@ -180,6 +183,7 @@ async function getProduct(id) {
     isCourse: row.is_course === 1,
     isSharedCode: row.is_shared_code === 1,
     repoUrls: parseRepoUrls(row.repo_urls),
+    tags: parseTagsJson(row.tags),
     status: mapProductStatus(row.status),
     createdAt: row.created_at,
     updatedAt: row.updated_at
@@ -211,6 +215,7 @@ async function getProductByShortName(shortName) {
     isCourse: row.is_course === 1,
     isSharedCode: row.is_shared_code === 1,
     repoUrls: parseRepoUrls(row.repo_urls),
+    tags: parseTagsJson(row.tags),
     status: mapProductStatus(row.status),
     createdAt: row.created_at,
     updatedAt: row.updated_at
@@ -229,12 +234,14 @@ async function createProduct(product) {
     ? ''
     : assertSafeImageUrl(product.image, { field: '产品配图地址' });
   const [result] = await getPool().query(
-    `INSERT INTO products (name, short_name, category, price, pricing_tiers, description, version, platform, features, icon, featured, download_url, external_link, detail_page, image, image_dark_bg, is_course, is_shared_code, repo_urls, status)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO products (name, short_name, category, price, pricing_tiers, description, version, platform, features, icon, featured, download_url, external_link, detail_page, image, image_dark_bg, is_course, is_shared_code, repo_urls, status, tags)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [product.name, product.shortName || '', product.category, product.price, JSON.stringify(product.pricingTiers), product.description,
      product.version, product.platform, JSON.stringify(product.features), product.icon, product.featured ? 1 : 0,
      product.downloadUrl, product.externalLink ? 1 : 0, product.detailPage, image, product.imageDarkBg ? 1 : 0, isCourseVal, isSharedCodeVal,
-     JSON.stringify(product.repoUrls || []), statusVal]
+     JSON.stringify(product.repoUrls || []), statusVal,
+     // tags 是 JSON 数组（元素为标签 slug）；没传就留 NULL，不写死成 []。
+     product.tags !== undefined ? serializeTags(product.tags) : null]
   );
   const insertId = result.insertId;
   if (Array.isArray(product.courseLinks) && product.courseLinks.length > 0) {
@@ -251,12 +258,32 @@ async function updateProduct(id, product) {
   const image = product.image === undefined || product.image === null
     ? product.image
     : assertSafeImageUrl(product.image, { field: '产品配图地址' });
+  // tags 列的写入策略：
+  //   - 调用方**没带** tags → 这一列不参与 UPDATE，原值保持不变；
+  //   - 调用方带了 tags（哪怕是空数组 []）→ 覆盖成新值（[] = 清空标签）。
+  // 之所以不跟其它列一起「一律覆盖」，是因为其它列都是全列覆盖的旧约定，
+  // 而标签是后来加的：老调用方（MCP、后台表单）不会带 tags 字段，
+  // 一旦被写成 NULL 就等于把管理员在桌面端配好的标签悄悄抹掉了。
+  const sets = [
+    'name=?', 'short_name=?', 'category=?', 'price=?', 'pricing_tiers=?', 'description=?',
+    'version=?', 'platform=?', 'features=?', 'icon=?', 'featured=?', 'download_url=?',
+    'external_link=?', 'detail_page=?', 'image=?', 'image_dark_bg=?', 'is_course=?',
+    'is_shared_code=?', 'repo_urls=?'
+  ];
+  const values = [
+    product.name, product.shortName || '', product.category, product.price, JSON.stringify(product.pricingTiers), product.description,
+    product.version, product.platform, JSON.stringify(product.features), product.icon, product.featured ? 1 : 0,
+    product.downloadUrl, product.externalLink ? 1 : 0, product.detailPage, image, product.imageDarkBg ? 1 : 0, isCourseVal, isSharedCodeVal,
+    JSON.stringify(product.repoUrls || [])
+  ];
+  if (product.tags !== undefined) {
+    sets.push('tags=?');
+    values.push(serializeTags(product.tags));
+  }
+  values.push(id);
   await getPool().query(
-    `UPDATE products SET name=?, short_name=?, category=?, price=?, pricing_tiers=?, description=?, version=?, platform=?, features=?, icon=?, featured=?, download_url=?, external_link=?, detail_page=?, image=?, image_dark_bg=?, is_course=?, is_shared_code=?, repo_urls=? WHERE id=?`,
-    [product.name, product.shortName || '', product.category, product.price, JSON.stringify(product.pricingTiers), product.description,
-     product.version, product.platform, JSON.stringify(product.features), product.icon, product.featured ? 1 : 0,
-     product.downloadUrl, product.externalLink ? 1 : 0, product.detailPage, image, product.imageDarkBg ? 1 : 0, isCourseVal, isSharedCodeVal,
-     JSON.stringify(product.repoUrls || []), id]
+    'UPDATE products SET ' + sets.join(', ') + ' WHERE id=?',
+    values
   );
   if (Array.isArray(product.courseLinks)) {
     await setProductLinks(id, product.courseLinks);
@@ -347,6 +374,7 @@ async function getProductWithLinks(productId) {
     imageDarkBg: product.image_dark_bg === 1,
     isCourse: product.is_course === 1,
     repoUrls: parseRepoUrls(product.repo_urls),
+    tags: parseTagsJson(product.tags),
     status: mapProductStatus(product.status),
     courseLinks: links,
     createdAt: product.created_at,
@@ -370,6 +398,7 @@ async function searchProducts(keyword) {
     featured: row.featured === 1, downloadUrl: row.download_url, externalLink: row.external_link === 1,
     detailPage: row.detail_page, image: row.image, imageDarkBg: row.image_dark_bg === 1,
     isCourse: row.is_course === 1, isSharedCode: row.is_shared_code === 1, repoUrls: parseRepoUrls(row.repo_urls),
+    tags: parseTagsJson(row.tags),
     createdAt: row.created_at, updatedAt: row.updated_at
   }));
 }

@@ -1,9 +1,13 @@
 // Bootstrapped from MySQL "homedb" on 2026-06-22T00:57:28.274Z
 // 已移除 admin（merge 后废弃）和 sessions（express-mysql-session 管理）。
-// 共 23 张表。添加新表/列后运行 node prisma/diff.js --apply 同步到 MySQL。
+// 共 25 张表。添加新表/列后运行 node prisma/diff.js --apply 同步到 MySQL。
 //
 // 注：products.status = 草稿/上架开关（1 = 已上架，0 = 草稿，前台不可见）。
 //     MCP 建出来的产品一律是草稿，上架必须人工在后台点 —— 详见 docs/mcp-endpoint.md §3.4。
+//
+// 注：categories / tags 是「受控词表」（2026-12-26 新增）。
+//     products.category / news.category 继续存**分类的显示名**（按名字引用，不是外键），
+//     前台仍按旧方式读这两个字段；products.tags / news.tags 存**标签 slug** 的 JSON 数组。
 
 module.exports = {
   "activations": {
@@ -145,7 +149,8 @@ module.exports = {
     "status": "tinyint(1) NOT NULL DEFAULT 1",
     "is_course": "int(11) DEFAULT 0",
     "is_shared_code": "int(11) DEFAULT 0",
-    "repo_urls": "JSON"
+    "repo_urls": "JSON",
+    "tags": "JSON"
   },
   "product_links": {
     "id": "int(11) NOT NULL AUTO_INCREMENT PRIMARY KEY",
@@ -278,6 +283,7 @@ module.exports = {
     "content_html": "mediumtext",
     "cover_image": "varchar(500)",
     "category": "varchar(50)",
+    "tags": "JSON",
     "is_pinned": "tinyint(1) DEFAULT 0",
     "status": "enum('draft','published') DEFAULT 'draft'",
     "view_count": "int(11) DEFAULT 0",
@@ -297,5 +303,21 @@ module.exports = {
     "expires_at": "timestamp",
     "last_used_at": "timestamp",
     "revoked_at": "timestamp"
+  },
+  "categories": {
+    "id": "int(11) NOT NULL AUTO_INCREMENT PRIMARY KEY",
+    "name": "varchar(100) NOT NULL",
+    "slug": "varchar(100) NOT NULL UNIQUE",
+    "type": "enum('products','news','both') DEFAULT 'both'",
+    "sort_order": "int(11) DEFAULT 0",
+    "created_at": "timestamp DEFAULT CURRENT_TIMESTAMP",
+    "updated_at": "timestamp DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP"
+  },
+  "tags": {
+    "id": "int(11) NOT NULL AUTO_INCREMENT PRIMARY KEY",
+    "name": "varchar(60) NOT NULL",
+    "slug": "varchar(60) NOT NULL UNIQUE",
+    "created_at": "timestamp DEFAULT CURRENT_TIMESTAMP",
+    "updated_at": "timestamp DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP"
   }
 };

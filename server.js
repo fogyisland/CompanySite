@@ -1084,6 +1084,9 @@ require('./routes/products')(app, {
   uploadProductImage, docImageUpload, multerErrorResponder
 });
 
+// 内容管理路由（分类 / 标签 / 横条 —— 桌面端内容管理工具的接口底座）
+require('./routes/content-admin')(app, { db, requireAuth, writeOperationLog });
+
 // 订阅、发信与文件上传路由
 require('./routes/uploads')(app, {
   requireAuth, db, uploadSoftware, multerErrorResponder,

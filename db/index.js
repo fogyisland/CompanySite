@@ -23,6 +23,7 @@ const stats = require('./stats');
 const systemSettings = require('./system-settings');
 const productDocs = require('./product-docs');
 const news = require('./news');
+const categories = require('./categories');
 const mcp = require('./mcp');
 
 module.exports = {
@@ -192,6 +193,23 @@ module.exports = {
   publishNews: news.publishNews,
   unpublishNews: news.unpublishNews,
   incrementNewsView: news.incrementNewsView,
+  listCategories: categories.listCategories,
+  getCategoryById: categories.getCategoryById,
+  findCategoryByName: categories.findCategoryByName,
+  findCategoryBySlug: categories.findCategoryBySlug,
+  createCategory: categories.createCategory,
+  updateCategory: categories.updateCategory,
+  deleteCategory: categories.deleteCategory,
+  countCategoryUsage: categories.countCategoryUsage,
+  listTags: categories.listTags,
+  getTagById: categories.getTagById,
+  findTagByName: categories.findTagByName,
+  findTagBySlug: categories.findTagBySlug,
+  createTag: categories.createTag,
+  updateTag: categories.updateTag,
+  deleteTag: categories.deleteTag,
+  countTagUsage: categories.countTagUsage,
+  findUnknownTagSlugs: categories.findUnknownTagSlugs,
   getStoredMcpConfig: mcp.getStoredMcpConfig,
   saveMcpConfig: mcp.saveMcpConfig,
   listMcpTokens: mcp.listMcpTokens,

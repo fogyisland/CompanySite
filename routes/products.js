@@ -16,12 +16,52 @@ const https = require('https');
 const { ContentPolicyError, validateNewsIdentity } = require('../lib/content-policy');
 const { SettingsPolicyError } = require('../lib/settings-policy');
 const { resolveProductType } = require('../lib/product-policy');
+const { TaxonomyError, normalizeTagSlugs } = require('../lib/taxonomy-policy');
 
 module.exports = function registerProductRoutes(app, deps) {
   const {
     db, requireAuth, checkPublicEndpointRateLimit, writeOperationLog,
     uploadProductImage, docImageUpload, multerErrorResponder
   } = deps;
+
+  /**
+   * 校验标签 slug 数组。
+   *
+   * 规则：每个 slug 都必须**已存在于 tags 表**，否则整次保存被拒
+   * （400 + 未知 slug 列表）。存的是 slug 而不是 name —— name 可能被改，
+   * slug 才是稳定标识。
+   *
+   * @param {unknown} raw 调用方传入的 tags（必须是字符串数组）
+   * @returns {Promise<string[]>} 归一化（去重、去空）后的 slug 列表
+   * @throws {TaxonomyError} INVALID_TAGS / INVALID_SLUG / UNKNOWN_TAGS
+   */
+  async function resolveTagSlugs(raw) {
+    const slugs = normalizeTagSlugs(raw);
+    const unknown = await db.findUnknownTagSlugs(slugs);
+    if (unknown.length > 0) {
+      const error = new TaxonomyError('UNKNOWN_TAGS', '存在未知标签');
+      error.unknown = unknown;
+      throw error;
+    }
+    return slugs;
+  }
+
+  /**
+   * 把标签校验错误翻译成 400 响应。
+   *
+   * @param {unknown} err
+   * @param {import('express').Response} res
+   * @returns {boolean} 是否已经回过响应
+   */
+  function respondTagError(err, res) {
+    if (!(err instanceof TaxonomyError)) return false;
+    if (Array.isArray(err.unknown)) {
+      res.status(400).json({ error: err.message, unknown: err.unknown });
+    } else {
+      res.status(400).json({ error: err.message });
+    }
+    return true;
+  }
   app.get('/product/', (req, res) => {
     res.sendFile(path.join(__dirname, '..', 'public', 'product-list.html'));
   });
@@ -138,152 +178,184 @@ module.exports = function registerProductRoutes(app, deps) {
   
   // 添加产品（需登录）
   app.post('/api/products', requireAuth, async (req, res) => {
-    const { name, shortName, category, price, pricingTiers, description, version, platform, features, icon, featured, downloadUrl, externalLink, detailPage, image, imageDarkBg, isCourse, isSharedCode, courseLinks, repoUrls } = req.body;
-  
-    if (!name) {
-      return res.status(400).json({ error: 'Name is required' });
-    }
-  
-    // 类型矩阵（课程型 / 共享代码 / 开源产品 → 免费、仓库校验、两者互斥）
-    // 改走 lib/product-policy.js 的共享实现 —— MCP 的 create_product 用的是同一份，
-    // 规则只有一处，不会漂移。抛出的 ContentPolicyError.message 与原内联实现逐字一致，
-    // 所以前端看到的报错文案不变。
-    let productType;
     try {
-      productType = resolveProductType({
-        category,
-        isCourse,
-        isSharedCode,
-        repoUrls,
-        price,
-        pricingTiers,
-        downloadUrl,
-        externalLink
-      });
-    } catch (err) {
-      if (err instanceof ContentPolicyError) {
-        return res.status(400).json({ error: err.message });
+      const { name, shortName, category, price, pricingTiers, description, version, platform, features, icon, featured, downloadUrl, externalLink, detailPage, image, imageDarkBg, isCourse, isSharedCode, courseLinks, repoUrls, tags } = req.body;
+
+      if (!name) {
+        return res.status(400).json({ error: 'Name is required' });
       }
-      throw err;
-    }
-  
-    // 产品配图地址过白名单（lib/settings-policy.js）：配图会被拼进首页 hero 的
-    // CSS url() 与各处 <img src="...">，不合法时翻译成 400，而不是 500。
-    let newProduct;
-    try {
-      newProduct = await db.addProduct({
-        name,
-        shortName: shortName || '',
-        category: productType.category,
-        price: productType.price,
-        pricingTiers: productType.pricingTiers,
-        description: description || '',
-        version: version || '1.0.0',
-        platform: platform || 'Windows',
-        features: features || [],
-        icon: icon || 'software',
-        featured: featured || false,
-        downloadUrl: productType.downloadUrl,
-        externalLink: productType.externalLink,
-        detailPage: detailPage || '',
-        image: image || '',
-        imageDarkBg: imageDarkBg || false,
-        isCourse: productType.isCourse,
-        isSharedCode: productType.isSharedCode,
-        courseLinks: Array.isArray(courseLinks) ? courseLinks : [],
-        repoUrls: productType.repoUrls
-      });
+
+      // 标签（可选）：每个 slug 都必须已存在于 tags 表，否则 400。
+      let productTags;
+      if (tags !== undefined) {
+        try {
+          productTags = await resolveTagSlugs(tags);
+        } catch (tagError) {
+          if (respondTagError(tagError, res)) return;
+          throw tagError;
+        }
+      }
+
+      // 类型矩阵（课程型 / 共享代码 / 开源产品 → 免费、仓库校验、两者互斥）
+      // 改走 lib/product-policy.js 的共享实现 —— MCP 的 create_product 用的是同一份，
+      // 规则只有一处，不会漂移。抛出的 ContentPolicyError.message 与原内联实现逐字一致，
+      // 所以前端看到的报错文案不变。
+      let productType;
+      try {
+        productType = resolveProductType({
+          category,
+          isCourse,
+          isSharedCode,
+          repoUrls,
+          price,
+          pricingTiers,
+          downloadUrl,
+          externalLink
+        });
+      } catch (err) {
+        if (err instanceof ContentPolicyError) {
+          return res.status(400).json({ error: err.message });
+        }
+        throw err;
+      }
+
+      // 产品配图地址过白名单（lib/settings-policy.js）：配图会被拼进首页 hero 的
+      // CSS url() 与各处 <img src="...">，不合法时翻译成 400，而不是 500。
+      let newProduct;
+      try {
+        newProduct = await db.addProduct({
+          name,
+          shortName: shortName || '',
+          category: productType.category,
+          price: productType.price,
+          pricingTiers: productType.pricingTiers,
+          description: description || '',
+          version: version || '1.0.0',
+          platform: platform || 'Windows',
+          features: features || [],
+          icon: icon || 'software',
+          featured: featured || false,
+          downloadUrl: productType.downloadUrl,
+          externalLink: productType.externalLink,
+          detailPage: detailPage || '',
+          image: image || '',
+          imageDarkBg: imageDarkBg || false,
+          isCourse: productType.isCourse,
+          isSharedCode: productType.isSharedCode,
+          courseLinks: Array.isArray(courseLinks) ? courseLinks : [],
+          repoUrls: productType.repoUrls,
+          tags: productTags
+        });
+      } catch (error) {
+        if (error instanceof SettingsPolicyError) {
+          return res.status(400).json({ error: error.message });
+        }
+        throw error;
+      }
+
+      res.status(201).json(newProduct);
+      // 记录操作日志
+      const username = req.session.userName || req.session.username || 'admin';
+      db.addOperationLog(username, 'PRODUCT_CREATE', newProduct.id, `Created product: ${name}, Price: ${price}`);
     } catch (error) {
-      if (error instanceof SettingsPolicyError) {
-        return res.status(400).json({ error: error.message });
-      }
-      throw error;
+      console.error('POST /api/products error:', error);
+      res.status(500).json({ error: '创建产品失败' });
     }
-  
-    res.status(201).json(newProduct);
-    // 记录操作日志
-    const username = req.session.userName || req.session.username || 'admin';
-    db.addOperationLog(username, 'PRODUCT_CREATE', newProduct.id, `Created product: ${name}, Price: ${price}`);
   });
   
   // 更新产品（需登录）
   app.put('/api/products/:id', requireAuth, async (req, res) => {
-    const { name, shortName, category, price, pricingTiers, description, version, platform, features, icon, featured, downloadUrl, externalLink, detailPage, image, imageDarkBg, isCourse, isSharedCode, courseLinks, repoUrls } = req.body;
-  
-    const updates = {};
-    if (name) updates.name = name;
-    if (shortName !== undefined) updates.shortName = shortName;
-    if (category !== undefined) updates.category = category;
-    if (price !== undefined) updates.price = parseFloat(price);
-    if (pricingTiers !== undefined) updates.pricingTiers = pricingTiers;
-    if (description !== undefined) updates.description = description;
-    if (version) updates.version = version;
-    if (platform) updates.platform = platform;
-    if (features) updates.features = features;
-    if (icon) updates.icon = icon;
-    if (featured !== undefined) updates.featured = featured;
-    if (downloadUrl !== undefined) updates.downloadUrl = downloadUrl;
-    if (externalLink !== undefined) updates.externalLink = externalLink;
-    if (detailPage !== undefined) updates.detailPage = detailPage;
-    if (image !== undefined) updates.image = image;
-    if (imageDarkBg !== undefined) updates.imageDarkBg = imageDarkBg;
-    if (isCourse !== undefined) updates.isCourse = isCourse === true || isCourse === 1;
-    if (isSharedCode !== undefined) updates.isSharedCode = isSharedCode === true || isSharedCode === 1;
-    if (courseLinks !== undefined) updates.courseLinks = Array.isArray(courseLinks) ? courseLinks : [];
-    if (repoUrls !== undefined) {
-      if (!Array.isArray(repoUrls)) {
-        return res.status(400).json({ error: 'repoUrls 必须是数组' });
-      }
-      updates.repoUrls = repoUrls.filter(u => typeof u === 'string' && /^https?:\/\//i.test(u.trim()));
-    }
-    // 互斥防御：isCourse 与 isSharedCode 不能同时为 true
-    if (updates.isCourse === true && updates.isSharedCode === true) {
-      return res.status(400).json({ error: '课程型与共享代码不能同时启用' });
-    }
-    // 开源/共享代码校验：必须至少 1 个仓库地址
-    const targetCategory = updates.category;
-    const needRepo = targetCategory === '开源产品' || updates.isSharedCode === true;
-    if (needRepo && (!updates.repoUrls || updates.repoUrls.length === 0)) {
-      const existing = await db.getProduct(req.params.id);
-      if (!existing || !Array.isArray(existing.repoUrls) || existing.repoUrls.length === 0) {
-        return res.status(400).json({ error: '开源/共享代码产品至少需要一个仓库地址' });
-      }
-      updates.repoUrls = existing.repoUrls;
-    }
-    // 共享代码 / 开源产品清零价格字段
-    if (updates.isSharedCode === true || targetCategory === '开源产品') {
-      updates.price = 0;
-      updates.pricingTiers = null;
-      updates.downloadUrl = '';
-      updates.externalLink = false;
-    }
-    // 兜底：products.price 列 NOT NULL。若前端没传 price 但传了 pricingTiers（或
-    // 漏传任一字段），必须设个合法值，否则 mysql2 把 undefined → NULL → 报错。
-    if (updates.price === undefined || updates.price === null || Number.isNaN(updates.price)) {
-      if (Array.isArray(updates.pricingTiers) && updates.pricingTiers.length > 0) {
-        updates.price = 0;
-      } else {
-        return res.status(400).json({ error: '请填写产品基础价格' });
-      }
-    }
-  
     try {
-      const updated = await db.updateProduct(req.params.id, updates);
-      if (!updated) {
-        return res.status(404).json({ error: 'Product not found' });
+      const { name, shortName, category, price, pricingTiers, description, version, platform, features, icon, featured, downloadUrl, externalLink, detailPage, image, imageDarkBg, isCourse, isSharedCode, courseLinks, repoUrls, tags } = req.body;
+
+      const updates = {};
+      if (name) updates.name = name;
+      if (shortName !== undefined) updates.shortName = shortName;
+      if (category !== undefined) updates.category = category;
+      if (price !== undefined) updates.price = parseFloat(price);
+      if (pricingTiers !== undefined) updates.pricingTiers = pricingTiers;
+      if (description !== undefined) updates.description = description;
+      if (version) updates.version = version;
+      if (platform) updates.platform = platform;
+      if (features) updates.features = features;
+      if (icon) updates.icon = icon;
+      if (featured !== undefined) updates.featured = featured;
+      if (downloadUrl !== undefined) updates.downloadUrl = downloadUrl;
+      if (externalLink !== undefined) updates.externalLink = externalLink;
+      if (detailPage !== undefined) updates.detailPage = detailPage;
+      if (image !== undefined) updates.image = image;
+      if (imageDarkBg !== undefined) updates.imageDarkBg = imageDarkBg;
+      if (isCourse !== undefined) updates.isCourse = isCourse === true || isCourse === 1;
+      if (isSharedCode !== undefined) updates.isSharedCode = isSharedCode === true || isSharedCode === 1;
+      if (courseLinks !== undefined) updates.courseLinks = Array.isArray(courseLinks) ? courseLinks : [];
+      if (repoUrls !== undefined) {
+        if (!Array.isArray(repoUrls)) {
+          return res.status(400).json({ error: 'repoUrls 必须是数组' });
+        }
+        updates.repoUrls = repoUrls.filter(u => typeof u === 'string' && /^https?:\/\//i.test(u.trim()));
       }
-      // 记录操作日志
-      const username = req.session.userName || req.session.username || 'admin';
-      db.addOperationLog(username, 'PRODUCT_UPDATE', req.params.id, `Updated product: ${name || updated.name}, Price: ${price || updated.price}`);
-      res.json(updated);
+      // 标签：传了就校验并覆盖（[] = 清空）；**不传就保持原值不变**。
+      // （老调用方 —— MCP、后台表单 —— 不会带 tags 字段，不能被写成空值。）
+      if (tags !== undefined) {
+        try {
+          updates.tags = await resolveTagSlugs(tags);
+        } catch (tagError) {
+          if (respondTagError(tagError, res)) return;
+          throw tagError;
+        }
+      }
+      // 互斥防御：isCourse 与 isSharedCode 不能同时为 true
+      if (updates.isCourse === true && updates.isSharedCode === true) {
+        return res.status(400).json({ error: '课程型与共享代码不能同时启用' });
+      }
+      // 开源/共享代码校验：必须至少 1 个仓库地址
+      const targetCategory = updates.category;
+      const needRepo = targetCategory === '开源产品' || updates.isSharedCode === true;
+      if (needRepo && (!updates.repoUrls || updates.repoUrls.length === 0)) {
+        const existing = await db.getProduct(req.params.id);
+        if (!existing || !Array.isArray(existing.repoUrls) || existing.repoUrls.length === 0) {
+          return res.status(400).json({ error: '开源/共享代码产品至少需要一个仓库地址' });
+        }
+        updates.repoUrls = existing.repoUrls;
+      }
+      // 共享代码 / 开源产品清零价格字段
+      if (updates.isSharedCode === true || targetCategory === '开源产品') {
+        updates.price = 0;
+        updates.pricingTiers = null;
+        updates.downloadUrl = '';
+        updates.externalLink = false;
+      }
+      // 兜底：products.price 列 NOT NULL。若前端没传 price 但传了 pricingTiers（或
+      // 漏传任一字段），必须设个合法值，否则 mysql2 把 undefined → NULL → 报错。
+      if (updates.price === undefined || updates.price === null || Number.isNaN(updates.price)) {
+        if (Array.isArray(updates.pricingTiers) && updates.pricingTiers.length > 0) {
+          updates.price = 0;
+        } else {
+          return res.status(400).json({ error: '请填写产品基础价格' });
+        }
+      }
+
+      try {
+        const updated = await db.updateProduct(req.params.id, updates);
+        if (!updated) {
+          return res.status(404).json({ error: 'Product not found' });
+        }
+        // 记录操作日志
+        const username = req.session.userName || req.session.username || 'admin';
+        db.addOperationLog(username, 'PRODUCT_UPDATE', req.params.id, `Updated product: ${name || updated.name}, Price: ${price || updated.price}`);
+        res.json(updated);
+      } catch (err) {
+        // 配图地址不合法属于「数据不合法」，回 400 并带上原因；
+        // 其余才是真正的数据库错误。
+        if (err instanceof SettingsPolicyError) {
+          return res.status(400).json({ error: err.message });
+        }
+        console.error('[PUT /api/products/:id] DB error:', err.code, err.sqlMessage || err.message);
+        return res.status(500).json({ error: '保存失败：' + (err.sqlMessage || err.message) });
+      }
     } catch (err) {
-      // 配图地址不合法属于「数据不合法」，回 400 并带上原因；
-      // 其余才是真正的数据库错误。
-      if (err instanceof SettingsPolicyError) {
-        return res.status(400).json({ error: err.message });
-      }
-      console.error('[PUT /api/products/:id] DB error:', err.code, err.sqlMessage || err.message);
-      return res.status(500).json({ error: '保存失败：' + (err.sqlMessage || err.message) });
+      console.error('[PUT /api/products/:id] error:', err);
+      res.status(500).json({ error: '保存失败' });
     }
   });
   
@@ -663,7 +735,7 @@ module.exports = function registerProductRoutes(app, deps) {
   // Admin: 新建动态
   app.post('/api/admin/news', requireAuth, async (req, res) => {
     try {
-      const { title, slug, excerpt, content_html, cover_image, category, is_pinned, sort_order } = req.body;
+      const { title, slug, excerpt, content_html, cover_image, category, is_pinned, sort_order, tags } = req.body;
       // 标题/slug 规则走共享模块（lib/content-policy.js），与 MCP 端同一套规则、同一份文案
       let identity;
       try {
@@ -672,17 +744,30 @@ module.exports = function registerProductRoutes(app, deps) {
         if (err instanceof ContentPolicyError) return res.status(400).json({ error: err.message });
         throw err;
       }
+      // 标签（可选）：每个 slug 都必须已存在于 tags 表。
+      let newsTags;
+      if (tags !== undefined) {
+        try {
+          newsTags = await resolveTagSlugs(tags);
+        } catch (tagError) {
+          if (respondTagError(tagError, res)) return;
+          throw tagError;
+        }
+      }
       const result = await db.createNews({
         title: identity.title, slug: identity.slug, excerpt,
         contentHtml: content_html,
         coverImage: cover_image,
         category,
         isPinned: is_pinned === true || is_pinned === 1,
-        sortOrder: parseInt(sort_order, 10) || 0
+        sortOrder: parseInt(sort_order, 10) || 0,
+        tags: newsTags
       });
       const username = req.session.userName || req.session.username || 'admin';
       writeOperationLog('NEWS_CREATE', username, `News #${result.id} (${identity.slug})`);
-      res.json(result);
+      // 回读整行（含归一化后的 tags），桌面端不必再 GET 一次。
+      const created = await db.getNews(result.id);
+      res.json(created || Object.assign({ success: true }, result, { tags: newsTags || [] }));
     } catch (err) {
       console.error('[admin news create]', err);
       if (err.code === 'ER_DUP_ENTRY') return res.status(400).json({ error: 'slug 已存在' });
@@ -695,7 +780,7 @@ module.exports = function registerProductRoutes(app, deps) {
     try {
       const id = parseInt(req.params.id, 10);
       if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: '无效的 id' });
-      const { title, slug, excerpt, content_html, cover_image, category, is_pinned, sort_order } = req.body;
+      const { title, slug, excerpt, content_html, cover_image, category, is_pinned, sort_order, tags } = req.body;
       // 与创建端点共用同一份标题/slug 校验规则
       let identity;
       try {
@@ -703,6 +788,16 @@ module.exports = function registerProductRoutes(app, deps) {
       } catch (err) {
         if (err instanceof ContentPolicyError) return res.status(400).json({ error: err.message });
         throw err;
+      }
+      // 标签：传了就校验并覆盖（[] = 清空）；不传则保持原值不变。
+      let newsTags;
+      if (tags !== undefined) {
+        try {
+          newsTags = await resolveTagSlugs(tags);
+        } catch (tagError) {
+          if (respondTagError(tagError, res)) return;
+          throw tagError;
+        }
       }
       const existing = await db.getNews(id);
       if (!existing) return res.status(404).json({ error: '动态不存在' });
@@ -712,11 +807,13 @@ module.exports = function registerProductRoutes(app, deps) {
         coverImage: cover_image,
         category,
         isPinned: is_pinned === true || is_pinned === 1,
-        sortOrder: parseInt(sort_order, 10) || 0
+        sortOrder: parseInt(sort_order, 10) || 0,
+        tags: newsTags
       });
       const username = req.session.userName || req.session.username || 'admin';
       writeOperationLog('NEWS_UPDATE', username, `News #${id} (${identity.slug || ''})`);
-      res.json({ ok: true });
+      const resultTags = newsTags !== undefined ? newsTags : (Array.isArray(existing.tags) ? existing.tags : []);
+      res.json({ ok: true, tags: resultTags });
     } catch (err) {
       console.error('[admin news update]', err);
       if (err.code === 'ER_DUP_ENTRY') return res.status(400).json({ error: 'slug 已存在' });
