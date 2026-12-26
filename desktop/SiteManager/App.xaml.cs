@@ -23,6 +23,11 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        // 登录窗口关闭时主窗口还没建：默认的 OnLastWindowClose 会让进程在
+        // 「登录成功 → 关登录窗 → 还没开主窗」的间隙里直接退出。
+        // 所以先由代码自己掌控退出时机，主窗口就绪后再切回 OnMainWindowClose。
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
+
         Store = new LocalStore();
         Api = new SiteApiClient();
         Sync = new SyncService(Store, Api);
@@ -97,6 +102,7 @@ public partial class App : Application
         }
 
         MainWindow = shell;
+        ShutdownMode = ShutdownMode.OnMainWindowClose;
         shell.Show();
     }
 

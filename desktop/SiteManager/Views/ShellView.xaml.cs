@@ -7,13 +7,27 @@ namespace SiteManager.Views;
 /// <summary>主窗口。</summary>
 public partial class ShellView : Window
 {
+    private ShellViewModel? _boundViewModel;
+
     public ShellView()
     {
         InitializeComponent();
 
-        if (DataContext is ShellViewModel viewModel)
+        // 与登录窗口同理：DataContext 是构造后赋值的，构造时挂事件永远挂不上。
+        DataContextChanged += OnDataContextChanged;
+    }
+
+    private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (_boundViewModel is not null)
         {
-            viewModel.ItemEditRequested += OnItemEditRequested;
+            _boundViewModel.ItemEditRequested -= OnItemEditRequested;
+        }
+
+        _boundViewModel = DataContext as ShellViewModel;
+        if (_boundViewModel is not null)
+        {
+            _boundViewModel.ItemEditRequested += OnItemEditRequested;
         }
     }
 
