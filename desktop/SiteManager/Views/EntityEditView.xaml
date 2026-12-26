@@ -9,6 +9,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
         Title="编辑内容"
+        Icon="pack://application:,,,/Assets/app-icon.ico"
         Width="1160" Height="840" MinWidth="980" MinHeight="600"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource BgBrush}"

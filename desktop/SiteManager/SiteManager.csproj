@@ -9,7 +9,7 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>SiteManager</AssemblyName>
     <RootNamespace>SiteManager</RootNamespace>
-    <ApplicationIcon />
+    <ApplicationIcon>Assets\app-icon.ico</ApplicationIcon>
     <!-- 桌面端只是本地工具，不参与网站的 npm 流程 -->
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
@@ -23,6 +23,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- 应用图标：编译进 exe，同时作为 WPF 窗口图标资源 -->
+    <Resource Include="Assets\app-icon.ico" />
     <!-- 富文本编辑器页面资源：随程序输出，通过虚拟域名 editor.local 加载 -->
     <Content Include="Editor\**\*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

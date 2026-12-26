@@ -7,6 +7,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
         Title="站点内容管理器 · 登录"
+        Icon="pack://application:,,,/Assets/app-icon.ico"
         Width="460" Height="512"
         MinHeight="512" MinWidth="420"
         WindowStartupLocation="CenterScreen"
