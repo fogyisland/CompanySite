@@ -86,6 +86,10 @@ public static class EntityCatalog
             SubtitleField = "category",
             StatusField = "status",
             UpdatedAtField = "updatedAt",
+            // PUT /api/products/:id 是全列覆盖：没带的列会被写成 NULL。
+            // 详情接口不返回 courseLinks —— 回传空数组等于把管理员配好的课程链接全删掉，
+            // 所以这里只回传服务器给过的字段。
+            FullOverwrite = true,
             Fields =
             {
                 new FieldDef { Key = "name", Label = "产品名称", Required = true, ShowInList = true },
@@ -185,6 +189,8 @@ public static class EntityCatalog
             SubtitleField = "slug",
             StatusField = "status",
             UpdatedAtField = "updated_at",
+            // PUT /api/admin/docs/:id 也会整列覆盖 title/slug/content_html/excerpt/sort_order
+            FullOverwrite = true,
             Fields =
             {
                 new FieldDef { Key = "title", Label = "文档标题", Required = true, ShowInList = true },

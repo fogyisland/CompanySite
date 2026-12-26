@@ -27,10 +27,14 @@ public partial class App : Application
         Api = new SiteApiClient();
         Sync = new SyncService(Store, Api);
 
-        // 界面自检模式：--shot <输出路径>
-        // 渲染当前窗口后退出，供自动化截图核对界面（不依赖桌面是否被遮挡）。
+        // 界面自检模式：--shot <输出路径> [站点地址] [账号] [密码]
+        // 给了账号密码就登录后截主界面，否则截登录窗口。
+        // 渲染窗口内容后退出，供自动化核对界面（不依赖桌面是否被遮挡）。
         var shotIndex = Array.IndexOf(e.Args, "--shot");
         var shotPath = shotIndex >= 0 && shotIndex + 1 < e.Args.Length ? e.Args[shotIndex + 1] : null;
+        var shotSite = shotIndex >= 0 && shotIndex + 2 < e.Args.Length ? e.Args[shotIndex + 2] : null;
+        var shotAccount = shotIndex >= 0 && shotIndex + 3 < e.Args.Length ? e.Args[shotIndex + 3] : null;
+        var shotPassword = shotIndex >= 0 && shotIndex + 4 < e.Args.Length ? e.Args[shotIndex + 4] : null;
 
         // 同步自检模式：--sync-test <站点地址> <账号> <密码>
         // 登录后逐类拉取并打印结果，用来验证接口契约与字段映射是否正确。
@@ -50,24 +54,40 @@ public partial class App : Application
             return;
         }
 
-        var login = new LoginView { DataContext = new LoginViewModel(Api, Store) };
-        if (shotPath is not null)
+        if (shotPath is not null && shotSite is not null && shotAccount is not null)
         {
-            CaptureLater(login, shotPath);
-        }
-
-        login.ShowDialog();
-
-        if (shotPath is not null)
-        {
-            return;
+            // 登录 → 主界面 → 截图
+            Task.Run(() =>
+            {
+                Api.SetBaseUrl(shotSite);
+                return Api.LoginAsync(shotAccount, shotPassword ?? string.Empty);
+            })
+                .GetAwaiter()
+                .GetResult();
         }
 
         if (!Api.IsAuthenticated)
         {
-            // 没登录成功就直接退出：桌面端的所有写操作都要靠会话
-            Shutdown();
-            return;
+            var login = new LoginView { DataContext = new LoginViewModel(Api, Store) };
+            if (shotPath is not null)
+            {
+                CaptureLater(login, shotPath);
+            }
+
+            login.ShowDialog();
+
+            if (shotPath is not null && !Api.IsAuthenticated)
+            {
+                // 截图模式：登录窗口已渲染并退出
+                return;
+            }
+
+            if (!Api.IsAuthenticated)
+            {
+                // 没登录成功就直接退出：桌面端的所有写操作都要靠会话
+                Shutdown();
+                return;
+            }
         }
 
         var shell = new ShellView { DataContext = new ShellViewModel(Store, Api, Sync) };

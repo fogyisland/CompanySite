@@ -26,6 +26,17 @@
                                Foreground="{StaticResource TextMutedBrush}" />
                 </StackPanel>
 
+                <!-- 注意：DockPanel 里最后加入的子元素才会占满剩余空间，
+                     所以「底部按钮区」必须排在导航列表之前。 -->
+                <StackPanel DockPanel.Dock="Bottom" Margin="14,10,14,14">
+                    <Button Content="全部拉取" Click="PullAllButton_OnClick"
+                            Style="{StaticResource AppButton}" HorizontalAlignment="Stretch" Margin="0,0,0,6" />
+                    <Button Content="全部推送" Click="PushAllButton_OnClick"
+                            Style="{StaticResource AppButtonPrimary}" HorizontalAlignment="Stretch" />
+                    <TextBlock Text="{Binding AccountLabel}" Margin="2,12,0,0" FontSize="11"
+                               Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" />
+                </StackPanel>
+
                 <ListBox ItemsSource="{Binding Entities}"
                          SelectedItem="{Binding CurrentEntity, Mode=TwoWay}"
                          Background="Transparent" BorderThickness="0"
@@ -65,15 +76,6 @@
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
-
-                <StackPanel DockPanel.Dock="Bottom" Margin="14,10,14,14">
-                    <Button Content="全部拉取" Click="PullAllButton_OnClick"
-                            Style="{StaticResource AppButton}" HorizontalAlignment="Stretch" Margin="0,0,0,6" />
-                    <Button Content="全部推送" Click="PushAllButton_OnClick"
-                            Style="{StaticResource AppButtonPrimary}" HorizontalAlignment="Stretch" />
-                    <TextBlock Text="{Binding AccountLabel}" Margin="2,12,0,0" FontSize="11"
-                               Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" />
-                </StackPanel>
             </DockPanel>
         </Border>
 

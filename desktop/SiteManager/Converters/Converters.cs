@@ -34,6 +34,16 @@ public sealed class StringToVisibilityConverter : IValueConverter
         => string.Empty;
 }
 
+/// <summary>数量 → Visibility（0 = Collapsed，其余 Visible）。</summary>
+public sealed class CountToVisibilityConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => value is int count && count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => Binding.DoNothing;
+}
+
 /// <summary>按同步状态给出颜色：已同步=灰、待推送=橙、冲突=红。</summary>
 public sealed class SyncStatusToBrushConverter : IValueConverter
 {

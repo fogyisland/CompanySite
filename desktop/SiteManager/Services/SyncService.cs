@@ -417,6 +417,14 @@ public sealed class SyncService
 
         item.Status = definition.StatusField is null ? string.Empty : ReadString(source, definition.StatusField);
         item.RemoteUpdatedAt = ReadUpdatedAt(definition, source);
+
+        // 记录服务器给过哪些字段：产品的保存接口是全列覆盖，
+        // 没给过的字段（典型是 courseLinks）回传空值等于清空。
+        item.KnownFields = source.ValueKind == JsonValueKind.Object
+            ? source.EnumerateObject().Select(p => p.Name).ToList()
+            : new List<string>();
+
+        item.RawJson = source.ValueKind == JsonValueKind.Object ? source.GetRawText() : string.Empty;
         return item;
     }
 
@@ -425,8 +433,47 @@ public sealed class SyncService
     {
         var payload = new Dictionary<string, object?>();
 
+        // 先铺服务器原始 JSON：桌端不认识的字段（横条的自定义字段之类）
+        // 在这一轮往返里不会丢。
+        if (!string.IsNullOrEmpty(item.RawJson))
+        {
+            try
+            {
+                using var document = JsonDocument.Parse(item.RawJson);
+                if (document.RootElement.ValueKind == JsonValueKind.Object)
+                {
+                    foreach (var property in document.RootElement.EnumerateObject())
+                    {
+                        payload[property.Name] = property.Value.ValueKind switch
+                        {
+                            JsonValueKind.String => property.Value.GetString(),
+                            JsonValueKind.Number => property.Value.GetDouble(),
+                            JsonValueKind.True => true,
+                            JsonValueKind.False => false,
+                            JsonValueKind.Null => null,
+                            _ => property.Value.GetRawText()
+                        };
+                    }
+                }
+            }
+            catch (JsonException)
+            {
+                // 原始 JSON 坏了就当没有，只发已知字段
+            }
+        }
+
         foreach (var field in definition.Fields)
         {
+            // 全列覆盖型实体：只回传服务器给过的字段。
+            // 没给过的字段（比如 courseLinks）一旦回传空值，就会把服务器上的内容清空。
+            // 本地新建的条目没有「服务器给过的字段」，此时全部字段都发。
+            if (definition.FullOverwrite
+                && !string.IsNullOrEmpty(item.RemoteId)
+                && !item.KnownFields.Contains(field.Key))
+            {
+                continue;
+            }
+
             switch (field.Kind)
             {
                 case FieldKind.CheckBox:

@@ -12,6 +12,7 @@
             <conv:InverseBoolConverter x:Key="InverseBool" />
             <conv:BoolToVisibilityConverter x:Key="BoolToVisibility" />
             <conv:StringToVisibilityConverter x:Key="StringToVisibility" />
+            <conv:CountToVisibilityConverter x:Key="CountToVisibility" />
             <conv:SyncStatusToBrushConverter x:Key="SyncStatusToBrush" />
         </ResourceDictionary>
     </Application.Resources>

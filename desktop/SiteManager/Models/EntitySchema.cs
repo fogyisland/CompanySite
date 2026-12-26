@@ -184,6 +184,18 @@ public sealed class EntityDef
     /// <summary>服务器条目里「最后更新时间」的键名（留空则依次尝试 updatedAt / updated_at）。</summary>
     public string? UpdatedAtField { get; set; }
 
+    /// <summary>
+    /// 该实体的保存接口是「全列覆盖」还是「按字段合并」。
+    ///
+    /// 产品（PUT /api/products/:id）是全列覆盖：没带的列会被写成 NULL。
+    /// 课程链接（courseLinks）不在详情接口里 —— 桌面端若把它当空值回传，
+    /// 服务器会当成「清空课程链接」，把管理员配好的链接全删掉。
+    ///
+    /// true  = 全列覆盖：只回传服务器给过的字段（本地新建的除外）
+    /// false = 按字段合并：所有字段都回传
+    /// </summary>
+    public bool FullOverwrite { get; set; }
+
     /// <summary>字段定义。</summary>
     public List<FieldDef> Fields { get; set; } = new();
 
@@ -247,6 +259,23 @@ public sealed class ContentItem
     /// <summary>下拉多选（标签）的值。</summary>
     [JsonPropertyName("multiValues")]
     public Dictionary<string, List<string>> MultiValues { get; set; } = new();
+
+    /// <summary>
+    /// 服务器返回过的字段键。
+    ///
+    /// 产品的保存接口是「全列覆盖」：没带过的字段回传空值会被写成 NULL。
+    /// （典型：courseLinks 不在详情接口里，回传空数组等于清空课程链接。）
+    /// </summary>
+    [JsonPropertyName("knownFields")]
+    public List<string> KnownFields { get; set; } = new();
+
+    /// <summary>
+    /// 服务器返回的原始 JSON。
+    /// 推送时在它之上叠加被编辑的字段 —— 服务器上有、但桌面端不认识的字段
+    /// （横条的自定义字段之类）就不会在往返中丢失。
+    /// </summary>
+    [JsonPropertyName("rawJson")]
+    public string RawJson { get; set; } = string.Empty;
 
     /// <summary>键值对列表（价格方案等）的值。</summary>
     [JsonPropertyName("listValues")]

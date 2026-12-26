@@ -73,29 +73,61 @@ public sealed partial class FieldRowViewModel : ObservableObject
         switch (Field.Kind)
         {
             case FieldKind.CheckBox:
-                _item.Values[Field.Key] = BoolValue ? "1" : "0";
+                Write(BoolValue ? "1" : "0", BoolValue);
                 break;
 
             case FieldKind.MultiSelect:
-                _item.MultiValues[Field.Key] = (TextValue ?? string.Empty)
+                var tags = (TextValue ?? string.Empty)
                     .Split(new[] { ',', '，', ' ', '\n' }, StringSplitOptions.RemoveEmptyEntries)
                     .Select(v => v.Trim())
                     .Where(v => v.Length > 0)
                     .Distinct(StringComparer.Ordinal)
                     .ToList();
+                if (_item.KnownFields.Contains(Field.Key) || tags.Count > 0)
+                {
+                    _item.MultiValues[Field.Key] = tags;
+                    MarkKnown();
+                }
+
                 break;
 
             case FieldKind.ObjectList:
-                _item.ListValues[Field.Key] = ParseEntries(TextValue);
-                break;
-
             case FieldKind.KeyValueList:
-                _item.ListValues[Field.Key] = ParseEntries(TextValue);
+                var entries = ParseEntries(TextValue);
+                if (_item.KnownFields.Contains(Field.Key) || entries.Count > 0)
+                {
+                    _item.ListValues[Field.Key] = entries;
+                    MarkKnown();
+                }
+
                 break;
 
             default:
-                _item.Values[Field.Key] = TextValue ?? string.Empty;
+                Write(TextValue ?? string.Empty, !string.IsNullOrEmpty(TextValue));
                 break;
+        }
+    }
+
+    /// <summary>
+    /// 写回一个标量字段。
+    ///
+    /// 服务器给过的字段照写；没给过的字段（典型是 courseLinks）只有在
+    /// 用户真的填了内容时才写 —— 否则空值会被当成「清空」推回服务器。
+    /// </summary>
+    private void Write(string value, bool hasContent)
+    {
+        if (_item.KnownFields.Contains(Field.Key) || hasContent || string.IsNullOrEmpty(_item.RemoteId))
+        {
+            _item.Values[Field.Key] = value;
+            MarkKnown();
+        }
+    }
+
+    private void MarkKnown()
+    {
+        if (!_item.KnownFields.Contains(Field.Key))
+        {
+            _item.KnownFields.Add(Field.Key);
         }
     }
 
