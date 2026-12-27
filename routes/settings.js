@@ -11,6 +11,20 @@
 
 const { SettingsPolicyError } = require('../lib/settings-policy');
 
+/** 设置字段名 → 操作日志里显示的中文名称。未知字段原样输出，不丢信息。 */
+const SETTING_LOG_FIELD_LABELS = {
+  companyName: '公司名称',
+  description: '网站描述',
+  banners: '首页横条',
+  adminEmail: '管理员邮箱',
+  wechatId: '微信号',
+  email: '联系邮箱',
+  siteTheme: '站点主题',
+  aiConfig: 'AI 配置',
+  carddav: 'CardDAV 配置',
+  carddavConfig: 'CardDAV 配置'
+};
+
 module.exports = function registerSettingsRoutes(app, deps) {
   const { requireAuth, db } = deps;
 
@@ -78,9 +92,11 @@ module.exports = function registerSettingsRoutes(app, deps) {
 
       // 记录操作日志（写日志失败不影响保存结果，但必须留痕）
       const username = req.session.userName || req.session.username || 'admin';
-      const changedFields = Object.keys(updates).join(', ');
+      const changedFields = Object.keys(updates)
+        .map(field => SETTING_LOG_FIELD_LABELS[field] || field)
+        .join('、');
       // 用 Promise.resolve 包一层：日志失败只落 stderr，不影响已经保存成功的设置。
-      Promise.resolve(db.addOperationLog(username, 'SETTINGS_UPDATE', 'website', `Updated settings: ${changedFields}`))
+      Promise.resolve(db.addOperationLog(username, 'SETTINGS_UPDATE', 'website', `修改网站设置：${changedFields || '（无变更）'}`))
         .catch((logError) => console.error('记录设置操作日志失败:', logError));
       res.json(settings);
     } catch (error) {

@@ -1716,6 +1716,20 @@ th.num {
   white-space: nowrap;
 }
 
+/* 操作日志：解析成中文后的操作对象 / 详情单元格（详情较长时换行显示，不截断） */
+.oplog-target {
+  white-space: nowrap;
+  color: var(--admin-text-secondary, #57606a);
+}
+
+.oplog-details {
+  min-width: 240px;
+  max-width: 520px;
+  white-space: normal;
+  word-break: break-word;
+  line-height: 1.6;
+}
+
 .stat-chip {
   display: inline-block;
   margin: 5px;

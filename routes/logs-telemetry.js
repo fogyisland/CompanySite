@@ -66,8 +66,22 @@ module.exports = function registerLogsTelemetryRoutes(app, deps) {
   // 获取登录日志（需登录）
   registerLogListRoute('login', '登录', (limit, offset) => db.getLoginLogs(limit, offset), () => db.getLoginLogsCount());
 
-  // 获取操作日志（需登录）
-  registerLogListRoute('operation', '操作', (limit, offset) => db.getOperationLogs(limit, offset), () => db.getOperationLogsCount());
+  // 获取操作日志（需登录，支持操作类型 / 关键词过滤）
+  app.get('/api/logs/operation', requireAuth, async (req, res) => {
+    try {
+      const { limit, offset } = parseLogPagination(req.query);
+      const filters = {
+        action: typeof req.query.action === 'string' ? req.query.action : '',
+        keyword: typeof req.query.keyword === 'string' ? req.query.keyword : ''
+      };
+      const logs = await db.getOperationLogs(limit, offset, filters);
+      const total = await db.getOperationLogsCount(filters);
+      res.json({ logs, total, limit, offset });
+    } catch (error) {
+      console.error('Error fetching operation logs:', error);
+      res.status(500).json({ error: '获取操作日志失败' });
+    }
+  });
 
   // 获取注册日志（需登录）
   registerLogListRoute('registration', '注册', (limit, offset) => db.getRegistrationLogs(limit, offset), () => db.getRegistrationLogsCount());

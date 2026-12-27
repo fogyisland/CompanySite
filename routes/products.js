@@ -63,6 +63,20 @@ module.exports = function registerProductRoutes(app, deps) {
     }
     return true;
   }
+  /**
+   * 生成产品写操作日志的中文详情（价格缺省/非法时不写价格部分，避免出现 undefined）。
+   *
+   * @param {string} verb 新建 / 修改 / 删除
+   * @param {unknown} productName
+   * @param {unknown} [priceValue]
+   * @returns {string}
+   */
+  function buildProductLogDetail(verb, productName, priceValue) {
+    const displayName = typeof productName === 'string' && productName.trim() ? productName.trim() : '未命名';
+    const priceNumber = typeof priceValue === 'number' ? priceValue : parseFloat(priceValue);
+    const priceText = Number.isFinite(priceNumber) ? `，价格 ¥${priceNumber}` : '';
+    return `${verb}产品「${displayName}」${priceText}`;
+  }
   app.get('/product/', (req, res) => {
     res.sendFile(path.join(__dirname, '..', 'public', 'product-list.html'));
   });
@@ -257,7 +271,7 @@ module.exports = function registerProductRoutes(app, deps) {
       res.status(201).json(newProduct);
       // 记录操作日志
       const username = req.session.userName || req.session.username || 'admin';
-      db.addOperationLog(username, 'PRODUCT_CREATE', newProduct.id, `Created product: ${name}, Price: ${price}`);
+      db.addOperationLog(username, 'PRODUCT_CREATE', newProduct.id, buildProductLogDetail('新建', newProduct.name, newProduct.price));
     } catch (error) {
       console.error('POST /api/products error:', error);
       res.status(500).json({ error: '创建产品失败' });
@@ -343,7 +357,7 @@ module.exports = function registerProductRoutes(app, deps) {
         }
         // 记录操作日志
         const username = req.session.userName || req.session.username || 'admin';
-        db.addOperationLog(username, 'PRODUCT_UPDATE', req.params.id, `Updated product: ${name || updated.name}, Price: ${price || updated.price}`);
+        db.addOperationLog(username, 'PRODUCT_UPDATE', req.params.id, buildProductLogDetail('修改', updated.name, updated.price));
         res.json(updated);
       } catch (err) {
         // 配图地址不合法属于「数据不合法」，回 400 并带上原因；
@@ -426,7 +440,7 @@ module.exports = function registerProductRoutes(app, deps) {
       res.json({ success: true });
       // 记录操作日志
       const username = req.session.userName || req.session.username || 'admin';
-      db.addOperationLog(username, 'PRODUCT_DELETE', req.params.id, `Deleted product: ${product.name}`);
+      db.addOperationLog(username, 'PRODUCT_DELETE', req.params.id, buildProductLogDetail('删除', product.name));
     } catch (error) {
       console.error('Delete product error:', error);
       res.status(500).json({ error: '删除产品失败' });

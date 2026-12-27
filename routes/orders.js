@@ -598,7 +598,7 @@ module.exports = function registerOrderRoutes(app, deps) {
   
     // 记录操作日志
     const adminUsername = req.session.userName || req.session.username || 'admin';
-    db.addOperationLog(adminUsername, 'ORDER_GENERATE_CODE', String(order.id), `Generated verification code for order #${order.id}`);
+    db.addOperationLog(adminUsername, 'ORDER_GENERATE_CODE', String(order.id), `为订单 #${order.id} 生成订单验证码`);
   
     res.json({ success: true, code: code });
   });
@@ -630,7 +630,7 @@ module.exports = function registerOrderRoutes(app, deps) {
   
       // 记录操作日志
       const adminUsername = req.session.userName || req.session.username || 'admin';
-      db.addOperationLog(adminUsername, 'ORDER_GENERATE_CODES', String(order.id), `Generated activation codes for order #${order.id}`);
+      db.addOperationLog(adminUsername, 'ORDER_GENERATE_CODES', String(order.id), `为订单 #${order.id} 生成激活码`);
   
       res.json({ success: true, activationCodes: activationCodes });
     } catch (error) {

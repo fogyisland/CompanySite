@@ -7,11 +7,13 @@
   <link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/themes/theme-variables.css">
-  <link rel="stylesheet" href="/css/pages/admin.css?v=20261227b">
+  <link rel="stylesheet" href="/css/pages/admin.css?v=20261227c">
   <link rel="stylesheet" href="/css/admin-theme.css?v=20261222b">
   <link rel="stylesheet" href="/css/admin-sidebar.css?v=20261222b">
   <!-- 安全渲染工具：转义 / 地址白名单的唯一事实来源（public/js/safe-html.js） -->
   <script src="/js/safe-html.js?v=20261222c"></script>
+  <!-- 操作日志解析：操作码 → 中文名称 / 对象 / 详情（public/js/operation-log-format.js） -->
+  <script src="/js/operation-log-format.js?v=20261227a"></script>
   <script src="/js/toast.js?v=20261222c"></script>
   <script src="/js/admin-core.js?v=20261222c"></script>
 </head>
@@ -38,11 +40,13 @@
         <div class="form-row">
           <div class="field">
             <label for="log-keyword">关键词</label>
-            <input type="search" id="log-keyword" placeholder="按操作、目标、详情或 IP 搜索" autocomplete="off">
+            <input type="search" id="log-keyword" placeholder="搜索操作对象、详情、用户名或 IP" autocomplete="off">
           </div>
           <div class="field">
             <label for="log-action">操作类型</label>
-            <input type="search" id="log-action" placeholder="按操作名精确前缀过滤，如 UPDATE" autocomplete="off">
+            <select id="log-action">
+              <option value="">全部操作</option>
+            </select>
           </div>
         </div>
 
@@ -53,7 +57,7 @@
                 <th scope="col">ID</th>
                 <th scope="col">用户名</th>
                 <th scope="col">操作</th>
-                <th scope="col">目标</th>
+                <th scope="col">操作对象</th>
                 <th scope="col">详情</th>
                 <th scope="col">IP</th>
                 <th scope="col">时间</th>
@@ -92,6 +96,8 @@
       };
 
       var filterTimer = null;
+      // 请求序号：筛选条件变化很快时，后返回的旧响应不能覆盖新结果
+      var requestSeq = 0;
 
       /**
        * HTML 转义 —— 统一走 SafeHtml（public/js/safe-html.js），那里是唯一事实来源。
@@ -112,9 +118,60 @@
           ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes()) + ':' + pad(date.getSeconds());
       }
 
+      var FORMATTER = window.OperationLogFormat || null;
+
+      /**
+       * 操作码 → 中文名称。格式化模块未加载时退回原始操作码，列表仍可读。
+       */
+      function actionLabel(action) {
+        if (FORMATTER && typeof FORMATTER.label === 'function') return FORMATTER.label(action);
+        return String(action || '-');
+      }
+
+      function actionTone(action) {
+        if (FORMATTER && typeof FORMATTER.tone === 'function') return FORMATTER.tone(action);
+        return 'neutral';
+      }
+
+      function formatTarget(action, target) {
+        if (FORMATTER && typeof FORMATTER.formatTarget === 'function') {
+          return FORMATTER.formatTarget(action, target);
+        }
+        return target === null || target === undefined || target === '' ? '—' : String(target);
+      }
+
+      function formatDetails(action, details) {
+        if (FORMATTER && typeof FORMATTER.formatDetails === 'function') {
+          return FORMATTER.formatDetails(action, details);
+        }
+        return String(details || '');
+      }
+
+      /** 操作列：中文名称徽标，悬停 title 保留原始操作码方便排查。 */
+      function renderActionBadge(action) {
+        var code = String(action || '').trim();
+        var tone = actionTone(action);
+        var allowed = ['success', 'danger', 'warning', 'info', 'neutral'];
+        if (allowed.indexOf(tone) === -1) tone = 'neutral';
+        return '<span class="badge badge-' + tone + '" title="' + escapeHtml(code || '未知操作') + '">' +
+          escapeHtml(actionLabel(action)) + '</span>';
+      }
+
+      function matchesAction(filter, action) {
+        if (FORMATTER && typeof FORMATTER.matchesAction === 'function') {
+          return FORMATTER.matchesAction(filter, action);
+        }
+        if (!filter) return true;
+        var code = String(action || '').toUpperCase();
+        if (filter.charAt(filter.length - 1) === '*') {
+          return code.indexOf(filter.slice(0, -1)) === 0;
+        }
+        return code === filter;
+      }
+
       function getKeyword() {
         var el = document.getElementById('log-keyword');
-        return el ? el.value.trim().toLowerCase() : '';
+        return el ? el.value.trim() : '';
       }
 
       function getActionFilter() {
@@ -123,11 +180,19 @@
       }
 
       function matchFilter(row) {
-        var action = getActionFilter();
-        if (action && String(row.action || '').toUpperCase().indexOf(action) !== 0) return false;
-        var keyword = getKeyword();
+        if (!matchesAction(getActionFilter(), row.action)) return false;
+        var keyword = getKeyword().toLowerCase();
         if (keyword) {
-          var haystack = [row.username, row.action, row.target, row.details, row.ip].join(' ').toLowerCase();
+          var haystack = [
+            row.username,
+            row.action,
+            row.target,
+            row.details,
+            row.ip,
+            actionLabel(row.action),
+            formatTarget(row.action, row.target),
+            formatDetails(row.action, row.details)
+          ].join(' ').toLowerCase();
           if (haystack.indexOf(keyword) === -1) return false;
         }
         return true;
@@ -137,20 +202,49 @@
         document.getElementById('logs-table').innerHTML = html;
       }
 
+      /**
+       * 填充「操作类型」下拉框：选项来自 OperationLogFormat.filterGroups()，
+       * 中文标签与操作码字典共用一份定义，不会出现选项和列表对不上的情况。
+       */
+      function renderActionOptions() {
+        var select = document.getElementById('log-action');
+        if (!select || !FORMATTER || typeof FORMATTER.filterGroups !== 'function') return;
+
+        while (select.firstChild) select.removeChild(select.firstChild);
+
+        var allOption = document.createElement('option');
+        allOption.value = '';
+        allOption.textContent = '全部操作';
+        select.appendChild(allOption);
+
+        FORMATTER.filterGroups().forEach(function (group) {
+          var optgroup = document.createElement('optgroup');
+          optgroup.label = group.label;
+          group.options.forEach(function (item) {
+            var option = document.createElement('option');
+            option.value = item.value;
+            option.textContent = item.label;
+            optgroup.appendChild(option);
+          });
+          select.appendChild(optgroup);
+        });
+      }
+
       function renderRows(rows) {
         if (!rows.length) {
           setTableState('<tr><td colspan="' + COLSPAN + '" class="empty-state">没有符合条件的操作记录</td></tr>');
           return;
         }
         setTableState(rows.map(function (log) {
-          var details = log.details || '';
+          var details = formatDetails(log.action, log.details);
+          var targetText = formatTarget(log.action, log.target);
           return '<tr>' +
             '<td>' + escapeHtml(String(log.id)) + '</td>' +
             '<td>' + escapeHtml(log.username || '系统') + '</td>' +
-            '<td><span class="action-tag">' + escapeHtml(log.action || '-') + '</span></td>' +
-            '<td>' + escapeHtml(log.target || '-') + '</td>' +
-            '<td class="cell-truncate" title="' + escapeHtml(details) + '">' + escapeHtml(details || '-') + '</td>' +
-            '<td>' + escapeHtml(log.ip || '-') + '</td>' +
+            '<td>' + renderActionBadge(log.action) + '</td>' +
+            '<td class="oplog-target">' + escapeHtml(targetText || '—') + '</td>' +
+            '<td class="oplog-details" title="' + escapeHtml(details) + '">' + escapeHtml(details || '—') + '</td>' +
+            '<td>' + escapeHtml(log.ip || '—') + '</td>' +
             '<td>' + escapeHtml(formatTime(log.createdAt)) + '</td>' +
             '</tr>';
         }).join(''));
@@ -195,6 +289,7 @@
 
       async function loadLogs() {
         var tbody = document.getElementById('logs-table');
+        var requestId = ++requestSeq;
         state.loading = true;
         setPagingDisabled(true);
         tbody.innerHTML = '<tr><td colspan="' + COLSPAN + '" class="loading-state">加载中…</td></tr>';
@@ -205,6 +300,8 @@
 
         try {
           var payload = await AdminCore.api(url);
+          // 已经有更新的请求发出：丢弃本次响应，避免旧数据把新筛选结果顶掉
+          if (requestId !== requestSeq) return;
 
           if (Array.isArray(payload)) {
             // 旧后端：一次性返回最多 200 条的数组，分页在前端做
@@ -228,6 +325,7 @@
 
           renderCurrentPage();
         } catch (error) {
+          if (requestId !== requestSeq) return;
           console.error('加载操作日志失败:', error);
           state.rows = [];
           state.total = null;
@@ -236,7 +334,7 @@
             ' <button type="button" class="btn btn-secondary btn-sm" data-retry>重试</button></td></tr>';
           updatePagination(0);
         } finally {
-          state.loading = false;
+          if (requestId === requestSeq) state.loading = false;
         }
       }
 
@@ -246,6 +344,8 @@
       }
 
       document.addEventListener('DOMContentLoaded', function () {
+        renderActionOptions();
+
         document.getElementById('btn-refresh').addEventListener('click', function () {
           AdminCore.withBusy(this, loadLogs, '刷新中…');
         });
@@ -264,10 +364,7 @@
           AdminCore.withBusy(this, loadLogs, '加载中…').then(function () { updatePagination(state.rows.length); });
         });
 
-        document.getElementById('log-action').addEventListener('input', function () {
-          if (filterTimer) clearTimeout(filterTimer);
-          filterTimer = setTimeout(reloadFromFirstPage, 300);
-        });
+        document.getElementById('log-action').addEventListener('change', reloadFromFirstPage);
 
         document.getElementById('log-keyword').addEventListener('input', function () {
           if (filterTimer) clearTimeout(filterTimer);

@@ -84,18 +84,72 @@ async function getLoginLogsByUsername(username, limit = 20) {
 }
 
 /**
- * 操作日志（分页）。
+ * 转义 LIKE 模式里的通配符（! 作为 ESCAPE 字符）。
+ *
+ * @param {string} value
+ * @returns {string}
+ */
+function escapeLikePattern(value) {
+  return String(value).replace(/[!%_]/g, char => '!' + char);
+}
+
+/**
+ * 构造操作日志的 WHERE 条件与参数。
+ *
+ * action：精确匹配（PRODUCT_UPDATE）或以 * 结尾的前缀匹配（PRODUCT_*）；
+ * keyword：对用户名、操作码、操作对象、详情、IP 做模糊匹配。
+ * 过滤值全部走参数占位符，且 action 只允许 [A-Z0-9_*]，非法值直接忽略。
+ *
+ * @param {{action?: unknown, keyword?: unknown}} [filters]
+ * @returns {{where: string, params: Array<string>}}
+ */
+function buildOperationLogFilter(filters) {
+  const source = filters && typeof filters === 'object' ? filters : {};
+  const conditions = [];
+  const params = [];
+
+  const rawAction = typeof source.action === 'string' ? source.action.trim().toUpperCase() : '';
+  if (/^[A-Z0-9_]+\*?$/.test(rawAction)) {
+    if (rawAction.endsWith('*')) {
+      conditions.push("action LIKE ? ESCAPE '!'");
+      params.push(rawAction.slice(0, -1) + '%');
+    } else {
+      conditions.push('action = ?');
+      params.push(rawAction);
+    }
+  }
+
+  const rawKeyword = typeof source.keyword === 'string' ? source.keyword.trim() : '';
+  if (rawKeyword) {
+    const like = '%' + escapeLikePattern(rawKeyword) + '%';
+    conditions.push(
+      "(username LIKE ? ESCAPE '!' OR action LIKE ? ESCAPE '!' OR target LIKE ? ESCAPE '!'" +
+      " OR details LIKE ? ESCAPE '!' OR ip LIKE ? ESCAPE '!')"
+    );
+    params.push(like, like, like, like, like);
+  }
+
+  return {
+    where: conditions.length > 0 ? ' WHERE ' + conditions.join(' AND ') : '',
+    params
+  };
+}
+
+/**
+ * 操作日志（分页 + 可按操作类型 / 关键词过滤）。
  *
  * @param {number|string} [limit]
  * @param {number|string} [offset]
+ * @param {{action?: unknown, keyword?: unknown}} [filters]
  * @returns {Promise<Array<object>>}
  */
-async function getOperationLogs(limit = 100, offset = 0) {
+async function getOperationLogs(limit = 100, offset = 0, filters = {}) {
   const safeLimit = normalizeLimit(limit, 100, 200);
   const safeOffset = normalizeOffset(offset);
+  const { where, params } = buildOperationLogFilter(filters);
   const [rows] = await getPool().query(
-    "SELECT * FROM operation_logs ORDER BY created_at DESC LIMIT ? OFFSET ?",
-    [safeLimit, safeOffset]
+    'SELECT * FROM operation_logs' + where + ' ORDER BY created_at DESC LIMIT ? OFFSET ?',
+    params.concat([safeLimit, safeOffset])
   );
   return rows.map(row => ({ id: row.id, username: row.username, action: row.action, target: row.target, details: row.details, ip: row.ip, createdAt: row.created_at }));
 }
@@ -140,9 +194,15 @@ async function getLoginLogsCount() {
   return Number(rows[0].c) || 0;
 }
 
-/** 操作日志总条数（配合分页用）。 */
-async function getOperationLogsCount() {
-  const [rows] = await getPool().query("SELECT COUNT(*) AS c FROM operation_logs");
+/**
+ * 操作日志总条数（配合分页用，支持与列表相同的过滤条件）。
+ *
+ * @param {{action?: unknown, keyword?: unknown}} [filters]
+ * @returns {Promise<number>}
+ */
+async function getOperationLogsCount(filters = {}) {
+  const { where, params } = buildOperationLogFilter(filters);
+  const [rows] = await getPool().query('SELECT COUNT(*) AS c FROM operation_logs' + where, params);
   return Number(rows[0].c) || 0;
 }
 
