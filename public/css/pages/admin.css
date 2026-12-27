@@ -1388,8 +1388,8 @@ th.num {
 }
 
 .settings-page .config-source-badge.env {
-  background: var(--admin-warning-bg, #fff8c5);
-  color: var(--admin-warning, #9a6700);
+  background: var(--admin-success-bg, #dafbe1);
+  color: var(--admin-success, #1a7f37);
 }
 
 .settings-page .config-source-badge.default {

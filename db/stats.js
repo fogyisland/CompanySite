@@ -27,12 +27,13 @@ async function getStats() {
 }
 
 function getAllTables() {
-  // 注：admin 是历史遗留（merge 后已废弃），sessions 由 express-mysql-session 管理 — 均不纳入导出/复制
-  // device_software_expire 是 per-MAC 设备心跳表（由 /api/heartbeat 写入/读取）
-  return ['products', 'settings', 'users', 'orders', 'order_items', 'order_item_codes', 'user_software_status',
-          'faqs', 'support_tickets', 'activations', 'installations', 'subscribers',
+  // 注：admin 是历史遗留（merge 后已废弃），sessions 由 express-mysql-session 管理 — 均不纳入导出/复制。
+  // 表清单需与 prisma/schema.js 的 25 张表保持一致，否则后台「表结构状态」会漏掉新表。
+  return ['products', 'product_links', 'settings', 'users', 'orders', 'order_items', 'order_item_codes',
+          'user_software_status', 'faqs', 'support_tickets', 'activations', 'installations', 'subscribers',
           'login_logs', 'operation_logs', 'registration_logs', 'activation_logs',
-          'telemetry', 'product_docs', 'system_settings', 'device_software_expire'];
+          'telemetry', 'product_docs', 'system_settings', 'device_software_expire',
+          'news', 'categories', 'tags', 'mcp_tokens'];
 }
 
 async function getTableCount(tableName) {
@@ -58,22 +59,48 @@ async function getTableCount(tableName) {
  * 「初始化 / 修复表结构」的界面靠它告诉管理员还差什么。
  */
 async function verifyDataIntegrity() {
-  const results = [];
   const tables = getAllTables();
-  for (const table of tables) {
-    let exists = false;
-    try {
-      exists = await tableExists(table);
-    } catch (error) {
-      results.push({ table, count: 0, status: 'error' });
-      continue;
+
+  // 优化：数据库可能是远程实例，逐表 tableExists + COUNT(*) 会产生 2N 次往返
+  //（25 张表 ≈ 50 次 RTT，实测 13 秒以上，界面像卡死/没初始化）。
+  // 改为两次查询：一次 information_schema 批量判存在，一次 UNION ALL 批量取行数。
+  let existing = new Set();
+  try {
+    const [rows] = await getPool().query(
+      'SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (?)',
+      [tables]
+    );
+    existing = new Set(rows.map((row) => row.name));
+  } catch (error) {
+    // information_schema 不可用时退回逐表探测，保证状态判断仍能给出结果。
+    for (const table of tables) {
+      try {
+        if (await tableExists(table)) existing.add(table);
+      } catch (_) { /* 该表按缺失处理，下面统一给出 missing/error */ }
     }
-    if (!exists) {
-      results.push({ table, count: 0, status: 'missing' });
-      continue;
-    }
-    results.push({ table, count: await getTableCount(table), status: 'ok' });
   }
+
+  const counts = new Map();
+  const countErrors = new Set();
+  const present = tables.filter((table) => existing.has(table));
+  if (present.length) {
+    const unionSql = present
+      .map((table) => `SELECT '${table.replace(/'/g, "''")}' AS t, COUNT(*) AS c FROM \`${table}\``)
+      .join(' UNION ALL ');
+    try {
+      const [rows] = await getPool().query(unionSql);
+      for (const row of rows) counts.set(row.t, row.c || 0);
+    } catch (error) {
+      // 批量查询失败时记录错误，逐表状态按 error 呈现，避免谎报 0 行。
+      for (const table of present) countErrors.add(table);
+    }
+  }
+
+  const results = tables.map((table) => {
+    if (!existing.has(table)) return { table, count: 0, status: 'missing' };
+    if (countErrors.has(table)) return { table, count: 0, status: 'error' };
+    return { table, count: counts.get(table) || 0, status: 'ok' };
+  });
   return { success: true, results };
 }
 

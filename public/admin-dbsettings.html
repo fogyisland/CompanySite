@@ -7,7 +7,7 @@
   <link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/themes/theme-variables.css">
-  <link rel="stylesheet" href="/css/pages/admin.css?v=20261222b">
+  <link rel="stylesheet" href="/css/pages/admin.css?v=20261227a">
   <link rel="stylesheet" href="/css/admin-theme.css?v=20261222b">
   <link rel="stylesheet" href="/css/admin-sidebar.css?v=20261222b">
   <!-- 安全渲染工具：转义 / 地址白名单的唯一事实来源（public/js/safe-html.js） -->
@@ -85,15 +85,19 @@
       <div class="settings-panel" id="panel-schema" role="tabpanel" aria-labelledby="tab-schema" tabindex="0" hidden>
         <div class="settings-card">
           <div class="settings-group">
-            <h3 class="settings-heading">初始化 / 修复表结构</h3>
+            <h3 class="settings-heading">表结构状态<span id="schema-status-badge" class="schema-status" style="margin-left: 8px;" hidden></span></h3>
+            <p class="field-hint" id="schema-status-note">正在检查数据库表结构...</p>
             <p class="field-hint">
               建表用 CREATE TABLE IF NOT EXISTS，补列用 ALTER TABLE（列已存在则跳过），
               默认数据只在目标表为空时写入。整个过程幂等，可以重复执行。
             </p>
             <div class="form-actions-bar">
-              <button type="button" class="btn btn-primary" id="btn-db-init">初始化 / 修复表结构</button>
+              <button type="button" class="btn btn-secondary" id="btn-db-verify">重新检查</button>
+              <button type="button" class="btn btn-primary" id="btn-db-init">修复表结构（补建缺失表 / 补列）</button>
             </div>
-            <div id="schema-table-container"></div>
+            <div id="schema-table-container">
+              <div class="backup-empty">正在检查数据库表结构...</div>
+            </div>
           </div>
         </div>
       </div>
@@ -230,7 +234,7 @@
         const badge = document.getElementById('db-config-source');
         const note = document.getElementById('db-config-note');
         const labels = {
-          env: '来自 .env（唯一事实来源）',
+          env: '已配置（来自 .env）',
           default: '尚未配置'
         };
         const key = source || 'default';
@@ -358,6 +362,21 @@
         }
         // status 如实反映表的状态：ok / missing / error
         const labels = { ok: ['ok', '已就绪'], missing: ['missing', '待创建'], error: ['missing', '检查失败'] };
+        const verified = tables.filter((t) => t.status === 'ok').length;
+        const problemCount = tables.length - verified;
+        const badge = document.getElementById('schema-status-badge');
+        const note = document.getElementById('schema-status-note');
+        if (badge) {
+          badge.hidden = false;
+          badge.className = 'schema-status ' + (problemCount === 0 ? 'ok' : 'missing');
+          badge.textContent = problemCount === 0 ? '已初始化' : '需要修复';
+        }
+        if (note) {
+          note.textContent = problemCount === 0
+            ? `当前数据库已初始化：共 ${tables.length} 张业务表，全部就绪。`
+            : `检测到 ${problemCount} 张表缺失或异常（共 ${tables.length} 张），可点击「修复表结构」补建。`;
+        }
+
         const rows = tables.map((t) => {
           const entry = labels[t.status] || labels.ok;
           return `
@@ -380,6 +399,39 @@
           </table>
         </div>
       `;
+      }
+
+      /** 读取当前库表结构状态（进入页面 / 切到表结构页签 / 点击重新检查时调用）。 */
+      async function loadSchemaStatus() {
+        const container = document.getElementById('schema-table-container');
+        const badge = document.getElementById('schema-status-badge');
+        const note = document.getElementById('schema-status-note');
+        if (container) container.innerHTML = '<div class="backup-empty">正在检查数据库表结构...</div>';
+        if (note) note.textContent = '正在检查数据库表结构...';
+        try {
+          const data = await AdminCore.api('/api/db-verify');
+          const tables = (data && data.results) || [];
+          if (!tables.length) {
+            if (container) container.innerHTML = '<div class="backup-empty">未获取到表结构信息</div>';
+            if (badge) {
+              badge.hidden = false;
+              badge.className = 'schema-status missing';
+              badge.textContent = '未检查到表';
+            }
+            if (note) note.textContent = '未获取到任何业务表信息，可点击「修复表结构」重新建表。';
+            return;
+          }
+          renderSchemaTables(tables);
+        } catch (error) {
+          console.error('[dbsettings] 检查表结构失败:', error);
+          if (container) container.innerHTML = '<div class="backup-empty">检查失败: ' + escapeHtml(error.message) + '</div>';
+          if (badge) {
+            badge.hidden = false;
+            badge.className = 'schema-status missing';
+            badge.textContent = '检查失败';
+          }
+          if (note) note.textContent = '检查表结构失败：' + error.message;
+        }
       }
 
       /** 初始化 / 修复表结构 —— 会执行 DDL，必须二次确认。 */
@@ -561,6 +613,7 @@
         document.querySelectorAll('.settings-panel').forEach((panel) => {
           panel.hidden = panel.id !== 'panel-' + tab.dataset.tab;
         });
+        if (tab.dataset.tab === 'schema') loadSchemaStatus();
       }
 
       function initTabs() {
@@ -583,7 +636,15 @@
         bindPasswordToggles();
         initTabs();
         loadDbConfig();
+        loadSchemaStatus();
         loadBackupList();
+
+        const verifyButton = document.getElementById('btn-db-verify');
+        if (verifyButton) {
+          verifyButton.addEventListener('click', () => {
+            AdminCore.withBusy(verifyButton, () => loadSchemaStatus(), '检查中...');
+          });
+        }
 
         const testButton = document.getElementById('btn-db-test');
         if (testButton) {
