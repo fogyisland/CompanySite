@@ -120,8 +120,8 @@ node scripts/sync-up.js    # 生成部署包：Up/Server（网站端）+ Up/appl
   - `Up/Server/`：网站端 Release 部署副本，从源码逐文件镜像并做 SHA256 校验，
     脚本会顺带清掉副本里源已删除的文件（例如已下线的 `admin.html`），
     避免服务器继续对外提供旧页面；
-  - `Up/application/`：本地桌面程序，由 `dotnet publish -c Release` 发布生成，
-    包含 `SiteManager.exe` 与 `Editor/` 富文本资源。
+  - `Up/application/`：本地桌面程序，由 `dotnet publish -c Release -r win-x64 --self-contained true` 发布生成，
+    包含 `SiteManager.exe`、内置 .NET 运行时与 `Editor/` 富文本资源（目标机器无需安装 .NET）。
   用完可以随时删掉：`node scripts/sync-up.js` 可随时重建。
 - `Up/` 不进版本库（已在 .gitignore 中）。
 - 后端/路由改动需要**重启服务**才生效；纯静态资源改动即时生效。

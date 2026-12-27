@@ -3,7 +3,8 @@
 /**
  * 生成部署包 Up/：
  *   - Up/Server/      网站端 Release 部署副本（源码逐文件镜像 + SHA256 校验）
- *   - Up/application/ 本地桌面程序（dotnet publish -c Release 输出）
+ *   - Up/application/ 本地桌面程序（dotnet publish -c Release -r win-x64 --self-contained true 输出，
+ *                     目标机器无需安装 .NET 运行时）
  *
  * 为什么需要它：
  *   - Up/ 是纯副本，之前靠手工复制，极易漏文件（本次就漏了 lib/admin-pages.js）；
@@ -66,6 +67,8 @@ const LEGACY_ROOT_ENTRIES = new Set([...MIRROR_DIRS, ...MIRROR_FILES]);
 const REQUIRED_APPLICATION_FILES = [
   'SiteManager.exe',
   'SiteManager.dll',
+  'coreclr.dll',
+  'PresentationFramework.dll',
   'Editor/editor.html',
   'Editor/editor.css',
   'Editor/editor.js'
@@ -221,7 +224,7 @@ function publishApplication(checkOnly) {
     fs.mkdirSync(APPLICATION_TARGET, { recursive: true });
     const result = spawnSync(
       'dotnet',
-      ['publish', DESKTOP_PROJECT, '-c', 'Release', '-o', APPLICATION_TARGET, '--nologo'],
+      ['publish', DESKTOP_PROJECT, '-c', 'Release', '-r', 'win-x64', '--self-contained', 'true', '-o', APPLICATION_TARGET, '--nologo'],
       { cwd: ROOT, encoding: 'utf8' }
     );
     if (result.error) {
@@ -245,10 +248,10 @@ function publishApplication(checkOnly) {
   }
   const appFiles = listFiles(APPLICATION_TARGET, APPLICATION_TARGET);
   const exeStat = fs.statSync(path.join(APPLICATION_TARGET, 'SiteManager.exe'));
-  console.log(`发布模式：${checkOnly ? '仅校验' : 'dotnet publish -c Release'}`);
+  console.log(`发布模式：${checkOnly ? '仅校验' : 'dotnet publish -c Release -r win-x64 --self-contained true'}`);
   console.log(`文件总数：${appFiles.length}`);
   console.log(`SiteManager.exe 更新时间：${exeStat.mtime.toISOString()}`);
-  console.log('本地应用校验通过：Up/application 包含可执行文件与编辑器资源。');
+  console.log('本地应用校验通过：Up/application 包含可执行文件、内置运行时与编辑器资源。');
 }
 
 function main() {
