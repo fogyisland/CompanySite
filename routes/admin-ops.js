@@ -13,6 +13,7 @@
 const path = require('path');
 const fs = require('fs');
 const { SettingsPolicyError } = require('../lib/settings-policy');
+const { convertUploadsToWebp } = require('../lib/image-webp');
 
 module.exports = function registerAdminOpsRoutes(app, deps) {
   const {
@@ -286,7 +287,7 @@ module.exports = function registerAdminOpsRoutes(app, deps) {
   });
   
   // 上传Logo
-  app.post('/api/upload-logo', requireAuth, uploadLogo.single('logo'), multerErrorResponder('2MB'), async (req, res) => {
+  app.post('/api/upload-logo', requireAuth, uploadLogo.single('logo'), multerErrorResponder('2MB'), convertUploadsToWebp(), async (req, res) => {
     if (!req.file) {
       return res.status(400).json({ error: '没有上传文件' });
     }
@@ -307,13 +308,18 @@ module.exports = function registerAdminOpsRoutes(app, deps) {
   });
   
   // 上传Banner图片
-  app.post('/api/upload-banner', requireAuth, uploadBanner.single('banner'), multerErrorResponder('5MB'), (req, res) => {
+  app.post('/api/upload-banner', requireAuth, uploadBanner.single('banner'), multerErrorResponder('5MB'), convertUploadsToWebp(), (req, res) => {
     if (!req.file) {
       return res.status(400).json({ error: '没有上传文件' });
     }
   
     const bannerPath = '/uploads/' + req.file.filename;
-    res.json({ path: bannerPath });
+    res.json({
+      path: bannerPath,
+      filename: req.file.filename,
+      format: req.file.mimetype,
+      converted: Boolean(req.file.convertedToWebp)
+    });
   });
   
   // 添加/更新Banner

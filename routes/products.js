@@ -17,6 +17,7 @@ const { ContentPolicyError, validateNewsIdentity } = require('../lib/content-pol
 const { SettingsPolicyError } = require('../lib/settings-policy');
 const { resolveProductType } = require('../lib/product-policy');
 const { TaxonomyError, normalizeTagSlugs } = require('../lib/taxonomy-policy');
+const { convertUploadsToWebp } = require('../lib/image-webp');
 
 module.exports = function registerProductRoutes(app, deps) {
   const {
@@ -433,7 +434,7 @@ module.exports = function registerProductRoutes(app, deps) {
   });
   
   // 上传产品描述图片
-  app.post('/api/upload-product-image', requireAuth, uploadProductImage.single('image'), multerErrorResponder('5MB'), (req, res) => {
+  app.post('/api/upload-product-image', requireAuth, uploadProductImage.single('image'), multerErrorResponder('5MB'), convertUploadsToWebp(), (req, res) => {
     if (!req.file) {
       return res.status(400).json({ error: '没有上传文件' });
     }
@@ -873,7 +874,7 @@ module.exports = function registerProductRoutes(app, deps) {
   });
   
   // TinyMCE image upload handler
-  app.post('/api/upload-doc-image', requireAuth, docImageUpload.single('file'), multerErrorResponder('5MB'), (req, res) => {
+  app.post('/api/upload-doc-image', requireAuth, docImageUpload.single('file'), multerErrorResponder('5MB'), convertUploadsToWebp(), (req, res) => {
     try {
       if (!req.file) return res.status(400).json({ error: '未上传文件' });
       // 修复 I9: 用 path.relative(publicDir, file.path) 构造相对路径,避免 split('uploads/doc-images') 字符串扫描脆弱性

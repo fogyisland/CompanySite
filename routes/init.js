@@ -12,6 +12,7 @@
  */
 
 const path = require('path');
+const { convertUploadsToWebp } = require('../lib/image-webp');
 
 module.exports = function registerInitRoutes(app, deps) {
   const { db, initPolicy, initService, envFile, envConfigService, uploadLogo, multerErrorResponder } = deps;
@@ -556,7 +557,7 @@ module.exports = function registerInitRoutes(app, deps) {
   
   app.post('/api/init/upload-logo', requireInitConfig, (req, res, next) => {
     getInitLogoUploadMiddleware()(req, res, next);
-  }, multerErrorResponder('2MB'), (req, res) => {
+  }, multerErrorResponder('2MB'), convertUploadsToWebp(), (req, res) => {
     if (!req.file) {
       return res.status(400).json({ error: '没有上传文件' });
     }

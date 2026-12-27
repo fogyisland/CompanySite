@@ -29,7 +29,7 @@
       <div class="banner-spec" id="banner-spec">
         <strong>图片推荐规格</strong>
         <ul>
-          <li><b>格式：</b>首选 <b>WebP</b>（同画质体积约为 JPG 的 60%~70%），次选 <b>JPG</b>；需要透明或纯 UI 截图时用 <b>PNG</b>；GIF 仅用于必须动的场景，不建议用于轮播。</li>
+          <li><b>格式：</b>首选 <b>WebP</b>（同画质体积约为 JPG 的 60%~70%），次选 <b>JPG</b>；需要透明或纯 UI 截图时用 <b>PNG</b>；GIF 仅用于必须动的场景，不建议用于轮播。<b>上传后 JPG / PNG / 静态 WebP 会自动转为 WebP（GIF 保留原动画），长边超过 1920 px 会等比缩小。</b></li>
           <li><b>大小：</b>宽 1280~1920 px 的横图，单张建议 <b>≤ 500 KB</b>（上传上限 5 MB）。</li>
           <li><b>裁剪：</b>页面用 <code>object-fit: cover</code> 自动裁切填满版式，请把主体放在安全区；不确定性高时按 16:9 居中构图最稳妥。</li>
           <li><b>分版式推荐：</b>01 左图右文 1600×800（2:1）· 02 全景悬浮 1920×640（3:1，主体靠右）· 03 双图拼贴 1200×900（4:3，同图双裁切）· 04 视窗预览 1600×700（约 2.3:1）。</li>
@@ -55,7 +55,6 @@
 
     /** 上传限制与首页四个版式的推荐规格（与 public/css/pages/index.css 对应）。 */
     const BANNER_MAX_BYTES = 5 * 1024 * 1024;
-    const BANNER_RECOMMENDED_BYTES = 500 * 1024;
     const BANNER_ALLOWED_TYPES = ['image/webp', 'image/jpeg', 'image/png', 'image/gif'];
     const BANNER_SLOT_HINTS = [
       { layout: '左图右文', spec: '推荐 1600×800（2:1），主体居中' },
@@ -153,7 +152,7 @@
       formData.append('banner', file);
       try {
         const data = await AdminCore.api('/api/upload-banner', { method: 'POST', body: formData });
-        return data && data.path ? data.path : null;
+        return data && data.path ? data : null;
       } catch (error) {
         console.error('上传横条图片失败:', error);
         AdminCore.toast('图片上传失败：' + ((error && error.message) || '未知错误'), 'error');
@@ -176,14 +175,15 @@
         return;
       }
 
-      const imagePath = await uploadBannerImage(file);
-      if (!imagePath) return;
+      const uploaded = await uploadBannerImage(file);
+      if (!uploaded || !uploaded.path) return;
+      const imagePath = uploaded.path;
       banners[index].image = imagePath;
       const row = document.querySelector('#banner-list .banner-item[data-index="' + index + '"]');
       const preview = row ? row.querySelector('[data-role="preview"]') : null;
       if (preview) preview.innerHTML = bannerImageTag(imagePath);
-      if (file.type !== 'image/webp' || file.size > BANNER_RECOMMENDED_BYTES) {
-        AdminCore.toast('已上传。推荐使用 WebP 格式并控制在 500 KB 以内，首屏加载更快', 'warn');
+      if (uploaded.converted) {
+        AdminCore.toast('已上传并自动转换为 WebP', 'success');
       }
     });
 
