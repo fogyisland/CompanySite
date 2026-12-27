@@ -1018,6 +1018,40 @@ th.num {
 
 /* ============ 11. 横条管理（banners） ============ */
 
+.banner-spec {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  background: var(--admin-bg-card, #fff);
+  border: 1px solid var(--admin-border, #d0d7de);
+  border-left: 3px solid var(--admin-primary, #0969da);
+  border-radius: var(--admin-radius, 8px);
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--admin-text-secondary, #57606a);
+}
+
+.banner-spec strong {
+  color: var(--admin-text, #1f2328);
+}
+
+.banner-spec ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.banner-spec code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--admin-bg-hover, #f1f5f9);
+  font-size: 12px;
+}
+
+.banner-slot-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--admin-text-secondary, #57606a);
+}
+
 .banner-list {
   display: flex;
   flex-direction: column;

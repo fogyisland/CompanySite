@@ -7,7 +7,7 @@
   <link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
   <link rel="stylesheet" href="/css/style.css">
   <link rel="stylesheet" href="/css/themes/theme-variables.css">
-  <link rel="stylesheet" href="/css/pages/admin.css?v=20261227a">
+  <link rel="stylesheet" href="/css/pages/admin.css?v=20261227b">
   <link rel="stylesheet" href="/css/admin-theme.css?v=20261222b">
   <link rel="stylesheet" href="/css/admin-sidebar.css?v=20261222b">
   <!-- 安全渲染工具：转义 / 地址白名单的唯一事实来源（public/js/safe-html.js） -->
@@ -26,6 +26,16 @@
         只替换每条的标题、描述与图片；版式结构由前端固定，不在这里调整。
       </p>
 
+      <div class="banner-spec" id="banner-spec">
+        <strong>图片推荐规格</strong>
+        <ul>
+          <li><b>格式：</b>首选 <b>WebP</b>（同画质体积约为 JPG 的 60%~70%），次选 <b>JPG</b>；需要透明或纯 UI 截图时用 <b>PNG</b>；GIF 仅用于必须动的场景，不建议用于轮播。</li>
+          <li><b>大小：</b>宽 1280~1920 px 的横图，单张建议 <b>≤ 500 KB</b>（上传上限 5 MB）。</li>
+          <li><b>裁剪：</b>页面用 <code>object-fit: cover</code> 自动裁切填满版式，请把主体放在安全区；不确定性高时按 16:9 居中构图最稳妥。</li>
+          <li><b>分版式推荐：</b>01 左图右文 1600×800（2:1）· 02 全景悬浮 1920×640（3:1，主体靠右）· 03 双图拼贴 1200×900（4:3，同图双裁切）· 04 视窗预览 1600×700（约 2.3:1）。</li>
+        </ul>
+      </div>
+
       <div class="message" id="message"></div>
 
       <div class="banner-list" id="banner-list">
@@ -36,12 +46,23 @@
     </main>
   </div>
 
-  <input type="file" id="banner-upload-input" accept="image/*" hidden>
+  <input type="file" id="banner-upload-input" accept="image/webp,image/jpeg,image/png,image/gif" hidden>
 
   <script>
     let banners = [];
     /** 当前正在上传图片的那一条（-1 表示没有）。 */
     let currentEditIndex = -1;
+
+    /** 上传限制与首页四个版式的推荐规格（与 public/css/pages/index.css 对应）。 */
+    const BANNER_MAX_BYTES = 5 * 1024 * 1024;
+    const BANNER_RECOMMENDED_BYTES = 500 * 1024;
+    const BANNER_ALLOWED_TYPES = ['image/webp', 'image/jpeg', 'image/png', 'image/gif'];
+    const BANNER_SLOT_HINTS = [
+      { layout: '左图右文', spec: '推荐 1600×800（2:1），主体居中' },
+      { layout: '全景悬浮', spec: '推荐 1920×640（3:1），主体靠右，左侧留给文字' },
+      { layout: '双图拼贴', spec: '推荐 1200×900（4:3），主体居中（同一张图会做两次裁切）' },
+      { layout: '视窗预览', spec: '推荐 1600×700（约 2.3:1），主体居中' }
+    ];
 
     // 转义统一走 SafeHtml（public/js/safe-html.js）。
     // 横条的标题、描述、图片地址都会渲染到前台页面，必须转义 / 过滤后再拼进 HTML。
@@ -96,10 +117,16 @@
 
       setBannerHtml(banners.map((banner, index) => {
         const idx = escapeHtml(index);
+        const slot = BANNER_SLOT_HINTS[index];
+        const slotHint = slot
+          ? '<p class="banner-slot-hint">版式 ' + String(index + 1).padStart(2, '0') + ' · ' +
+            escapeHtml(slot.layout) + '：' + escapeHtml(slot.spec) + '</p>'
+          : '<p class="banner-slot-hint">第 5 条及之后不会出现在首页四个固定版式中，请尽量只保留前 4 条。</p>';
         return (
           '<div class="banner-item" data-index="' + idx + '">' +
             '<div class="banner-preview" data-role="preview">' + bannerImageTag(banner.image) + '</div>' +
             '<div class="banner-form">' +
+              slotHint +
               '<div class="form-group">' +
                 '<label for="banner-title-' + idx + '">标题</label>' +
                 '<input type="text" id="banner-title-' + idx + '" data-field="title" value="' +
@@ -140,12 +167,24 @@
       e.target.value = '';
       if (!file || index < 0) return;
 
+      if (!BANNER_ALLOWED_TYPES.includes(file.type)) {
+        AdminCore.toast('仅支持 WebP / JPG / PNG / GIF 图片', 'error');
+        return;
+      }
+      if (file.size > BANNER_MAX_BYTES) {
+        AdminCore.toast('图片不能超过 5 MB，请压缩后再上传', 'error');
+        return;
+      }
+
       const imagePath = await uploadBannerImage(file);
       if (!imagePath) return;
       banners[index].image = imagePath;
       const row = document.querySelector('#banner-list .banner-item[data-index="' + index + '"]');
       const preview = row ? row.querySelector('[data-role="preview"]') : null;
       if (preview) preview.innerHTML = bannerImageTag(imagePath);
+      if (file.type !== 'image/webp' || file.size > BANNER_RECOMMENDED_BYTES) {
+        AdminCore.toast('已上传。推荐使用 WebP 格式并控制在 500 KB 以内，首屏加载更快', 'warn');
+      }
     });
 
     document.getElementById('add-banner-btn').addEventListener('click', function() {
